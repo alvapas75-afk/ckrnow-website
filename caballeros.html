@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caballeros por talla · CKR Boutique</title>
+<meta name="description" content="Ropa de hombre de marca, original e importada, organizada por talla. Envío gratis a toda Colombia.">
+<link rel="canonical" href="https://ckrnow.com/caballeros">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Caballeros · CKR Boutique">
+<meta property="og:description" content="Escoge tu talla y mira lo que tenemos disponible para ti.">
+<meta property="og:url" content="https://ckrnow.com/caballeros">
+<meta property="og:image" content="https://ckrnow.com/images/caballeros-portada.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--black:#0a0a0a;--white:#fafafa;--cream:#f5f0eb;--gold:#c9a96e;--gold-ink:#7d5f24;--gray:#5d5d5d;--line:#e2dcd4;--serif:'Cormorant Garamond',Georgia,serif;--sans:'Montserrat',Arial,sans-serif}
+*{box-sizing:border-box;min-width:0;margin:0}
+html{scroll-padding-top:150px}
+body{background:var(--white);color:var(--black);font:16px/1.5 var(--sans);overflow-x:clip}
+img{max-width:100%;display:block}
+a,button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding-inline:max(16px,4vw)}
+header{background:var(--black);color:#fff}
+header .wrap{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-block:14px}
+.logo{font-family:var(--serif);font-size:24px;font-weight:600;text-decoration:none;white-space:nowrap}
+.logo b{color:var(--gold);font-weight:400}
+header .back{font-size:14px;text-decoration:none;color:#e8d5b0;padding-block:10px}
+.hero{background:var(--black);color:#fff}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(20px,5vw,64px);align-items:end}
+.hero .txt{padding-block:clamp(28px,6vw,80px)}
+h1{font:600 clamp(38px,7vw,68px)/1 var(--serif)}
+.hero p{margin-top:14px;max-width:38ch;color:#ddd6cc}
+.hero img{width:100%;height:clamp(250px,40vw,440px);object-fit:cover;object-position:50% 12%}
+.pick{position:sticky;top:0;z-index:5;background:var(--cream);border-bottom:1px solid var(--line)}
+.pick .wrap{padding-block:10px}
+.row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px}
+.row::-webkit-scrollbar{display:none}
+.row button{flex:none;min-height:46px;min-width:54px;padding:4px 14px;border:1px solid #b9ae9f;background:#fff;cursor:pointer;font-weight:600}
+.row button small{font-weight:400;font-size:13px;color:var(--gray);margin-left:5px}
+.row button[aria-pressed=true]{background:var(--black);border-color:var(--black);color:#fff}
+.row button[aria-pressed=true] small{color:#e8d5b0}
+#tipos{margin-top:6px}
+#tipos button{min-height:44px;border-color:transparent;background:none;font-weight:500;font-size:14px;padding-inline:10px}
+#tipos button[aria-pressed=true]{color:var(--black);border-bottom:2px solid var(--gold);font-weight:600}
+main{padding-block:8px 56px;min-height:50vh}
+.sec{padding-top:34px}
+.sec>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:1px solid var(--black);padding-bottom:8px;margin-bottom:18px;flex-wrap:wrap}
+h2{font:600 34px/1.1 var(--serif)}
+.share{background:none;border:0;text-decoration:underline;text-underline-offset:4px;font-size:14px;color:var(--gold-ink);cursor:pointer;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 18px}
+.card{display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;background:var(--cream)}
+.marca{font-size:13px;color:var(--gold-ink);font-weight:600;margin-top:10px;min-height:20px}
+h3{font:500 15px/1.35 var(--sans)}
+.precio{font-weight:600;font-size:17px;margin-top:6px}
+.talla{font-size:14px;color:var(--gray);margin-bottom:12px}
+.wa,.web{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;text-decoration:none;font-size:14px;font-weight:600;padding:6px}
+.wa{background:var(--black);color:#fff;margin-top:auto}
+.web{color:var(--gray);font-weight:500;text-decoration:underline;text-underline-offset:4px}
+.msg{padding:48px 0;text-align:center;color:var(--gray)}
+.msg a{color:var(--gold-ink);font-weight:600}
+footer{background:var(--black);color:#ddd6cc;font-size:14px}
+footer .wrap{padding-block:30px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+footer a{color:#fff}
+@media(max-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}.hero .wrap{grid-template-columns:1fr 42%;gap:12px;padding-right:0}.hero .txt{padding-block:30px}.hero p{font-size:14px}h3{font-size:14px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="/">CKR <b>BOUTIQUE</b></a><a class="back" href="/">Ir a la tienda</a></div></header>
+<div class="hero"><div class="wrap"><div class="txt"><h1>Caballeros</h1><p>Escoge tu talla y mira solo lo que hay disponible para ti. Ropa de marca, original, con envío gratis a toda Colombia.</p></div><img src="/images/caballeros-portada.jpg" alt="Hombre con camisuéter azul Hugo Boss"></div></div>
+<div class="pick"><div class="wrap"><div class="row" id="tallas" role="group" aria-label="Talla"></div><div class="row" id="tipos" role="group" aria-label="Tipo de prenda"></div></div></div>
+<main class="wrap" id="lista" aria-live="polite"><p class="msg">Cargando prendas…</p></main>
+<footer><div class="wrap"><span>CKR Boutique · Chinú, Córdoba</span><a href="https://wa.me/573017604292?text=Hola%2C%20busco%20ropa%20de%20hombre">WhatsApp 301 760 4292</a></div></footer>
+<script>
+{
+// Se alimenta sola de la sección "Hombres" de la tienda (index.html) y de stock.json.
+const $=id=>document.getElementById(id), WA='https://wa.me/573017604292?text=';
+const ORDEN=['XS','S','M','L','XL','2XL','3XL','4XL'], SIN='Otras';
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
+const normal=t=>{t=t.trim().toUpperCase();return {XXL:'2XL','1XL':'XL',XXXL:'3XL'}[t]||t};
+const pos=t=>t===SIN?999:ORDEN.includes(t)?ORDEN.indexOf(t):100+(parseInt(t)||50);
+const titulo=t=>t===SIN?'Pregunta tu talla':/^\d+$/.test(t)?'Talla '+t+' de pantalón o traje':'Talla '+t;
+const q=new URLSearchParams(location.search);
+let prendas=[], talla=normal(q.get('talla')||''), tipo=q.get('tipo')||'';
+
+function leer(html,agotados){
+  const doc=new DOMParser().parseFromString(html,'text/html'), out=[];
+  doc.querySelectorAll('#hombres .acc-subsection').forEach(sub=>{
+    const t=sub.querySelector('.acc-sub-title')?.textContent.trim()||'';
+    sub.querySelectorAll('.product-card').forEach(c=>{
+      const nombre=c.querySelector('h3')?.textContent.trim();
+      if(!nombre||agotados.includes(nombre)||c.classList.contains('agotado'))return;
+      const ts=(c.querySelector('.product-sizes')?.textContent||'').replace(/^\s*Tallas?:/i,'').split(/[,\/]/).map(normal).filter(Boolean);
+      const marca=c.querySelector('.product-badge')?.textContent.trim()||'';
+      out.push({id:c.id,nombre,tipo:t,tallas:ts.length?ts:[SIN],marca:/^(nuevo|navidad)$/i.test(marca)?'':marca,precio:(c.querySelector('.product-price')?.textContent||'').replace('COP','').trim(),img:c.querySelector('img')?.getAttribute('src')||''});
+    });
+  });
+  return out;
+}
+function tarjeta(p,t){
+  const tx=t===SIN?'':' en talla '+t;
+  const img=el('img',{src:/^https?:/.test(p.img)?p.img:'/'+p.img.replace(/^\//,''),alt:p.nombre,loading:'lazy'});
+  return el('article',{className:'card'},img,el('p',{className:'marca',textContent:p.marca}),el('h3',{textContent:p.nombre}),
+    el('p',{className:'precio',textContent:p.precio}),
+    el('p',{className:'talla',textContent:p.tallas[0]===SIN?'Escríbenos para confirmar talla':(p.tallas.length>1?'Tallas ':'Talla ')+p.tallas.join(' y ')}),
+    el('a',{className:'wa',target:'_blank',rel:'noopener',href:WA+encodeURIComponent('Hola, quiero '+p.nombre+tx+' ('+p.precio+')'),textContent:'Pedir por WhatsApp'}),
+    el('a',{className:'web',href:'/#'+p.id,textContent:'Comprar en la página'}));
+}
+function boton(txt,n,activo,fn){const b=el('button',{type:'button',onclick:fn},txt);if(n!=null)b.append(el('small',{textContent:n}));b.setAttribute('aria-pressed',activo);return b}
+function enlace(t){return 'https://ckrnow.com/caballeros?talla='+encodeURIComponent(t)}
+async function compartir(t,b){
+  const url=enlace(t);
+  if(navigator.share){try{await navigator.share({title:'CKR Boutique, talla '+t,url})}catch(e){}return}
+  try{await navigator.clipboard.writeText(url);b.textContent='Enlace copiado'}catch(e){b.textContent=url}
+}
+function pintar(){
+  const tipos=[...new Set(prendas.map(p=>p.tipo))], todas=[...new Set(prendas.flatMap(p=>p.tallas))].sort((a,b)=>pos(a)-pos(b));
+  if(tipo&&!tipos.includes(tipo))tipo='';
+  if(talla===normal(SIN))talla=SIN;
+  const deTipo=prendas.filter(p=>!tipo||p.tipo===tipo);
+  $('tallas').replaceChildren(boton('Todas',null,!talla,()=>ir('',tipo)),...todas.map(t=>boton(t,deTipo.filter(p=>p.tallas.includes(t)).length,talla===t,()=>ir(t,tipo))));
+  $('tipos').replaceChildren(boton('Todo',null,!tipo,()=>ir(talla,'')),...tipos.map(t=>boton(t,null,tipo===t,()=>ir(talla,t))));
+  const secs=(talla?[talla]:todas).map(t=>[t,deTipo.filter(p=>p.tallas.includes(t))]).filter(([,l])=>l.length);
+  $('lista').replaceChildren(...secs.map(([t,l])=>{
+    const s=el('button',{type:'button',className:'share',textContent:'Compartir esta talla'});s.onclick=()=>compartir(t,s);
+    return el('section',{className:'sec'},el('div',{},el('h2',{textContent:titulo(t)}),t===SIN?'':s),el('div',{className:'grid'},...l.map(p=>tarjeta(p,t))));
+  }));
+  if(!secs.length)$('lista').append(el('p',{className:'msg'},'Por ahora no tenemos prendas así'+(talla?' en talla '+talla:'')+'. ',el('a',{href:WA+encodeURIComponent('Hola, busco ropa de hombre'+(talla?' talla '+talla:'')),textContent:'Escríbenos y te avisamos'})));
+}
+function ir(t,k){talla=t;tipo=k;const u=new URLSearchParams();if(t)u.set('talla',t);if(k)u.set('tipo',k);history.replaceState(null,'',location.pathname+(u+''?'?'+u:''));pintar();const y=document.querySelector('.hero').offsetHeight+document.querySelector('header').offsetHeight;if(scrollY>y)scrollTo(0,y)}
+(async()=>{
+  try{
+    const [h,s]=await Promise.all([fetch('/index.html',{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.text()}),fetch('/stock.json?v='+Date.now()).then(r=>r.json()).catch(()=>({}))]);
+    prendas=leer(h,s.agotados||[]);if(!prendas.length)throw 'vacío';pintar();
+  }catch(e){$('lista').replaceChildren(el('p',{className:'msg'},'No pudimos cargar las prendas. ',el('a',{href:'/#hombres',textContent:'Míralas en la tienda'})))}
+})();
+}
+if(location.hostname==='ckrnow.com'){!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','1004667583548945');fbq('track','PageView')}
+</script>
+</body>
+</html>
