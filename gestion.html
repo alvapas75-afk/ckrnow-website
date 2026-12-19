@@ -717,7 +717,7 @@ function pageInventario() {
     '<div style="display:flex;gap:8px;margin-bottom:13px;flex-wrap:wrap">'+
       '<button class="btn btn-p btn-sm" onclick="modalProd()">+ Nuevo Producto</button>'+
       '<button class="btn btn-s btn-sm" onclick="imprimirTodas()">🏷 Todas las etiquetas</button>'+
-      '<button class="btn btn-s btn-sm" onclick="importarSitio()">⬇ Importar del sitio</button>'+
+      '<button class="btn btn-s btn-sm" onclick="escogerDelSitio()">⬇ Importar del sitio</button>'+
     '</div>'+
     '<div id="etqBar" style="display:flex;gap:8px;margin-bottom:13px;flex-wrap:wrap;align-items:center">'+etqBarHTML()+'</div>'+
     '<div class="f"><input type="text" id="buscaInv" placeholder="🔍 Buscar producto por nombre..." oninput="filtrarInv(this.value)" autocomplete="off"/></div>'+
@@ -1977,6 +1977,69 @@ function importarSitio() {
   guardar(d);
   if(count===0){toast('Ya están todos los productos cargados');return;}
   toast('✅ '+count+' productos cargados al inventario');
+  ir('inventario');
+}
+
+// Escoger que prendas del sitio agregar al Inventario (2026-12-19). No marca
+// nada por defecto: asi no vuelven las borradas ni se repiten las renombradas.
+var impSel={}, impBusca='';
+function impTalla(t){return sinTildes(String(t||'')).replace(/[^a-z0-9]/g,'');}
+function impFaltantes(d) {
+  var tiene={},tallas={};
+  d.inventario.forEach(function(x){
+    var n=sinTildes(x.nombre||'');tiene[n+'|'+impTalla(x.talla)]=1;
+    (tallas[n]=tallas[n]||[]).push(x.talla||'sin talla');
+  });
+  var r=[];
+  CATALOGO.forEach(function(p,i){
+    var n=sinTildes(p.nombre);
+    if(!tiene[n+'|'+impTalla(p.talla)]) r.push({i:i,p:p,n:n,otras:tallas[n]});
+  });
+  return r;
+}
+function escogerDelSitio() {
+  impSel={};impBusca='';
+  if(!impFaltantes(db()).length){toast('Ya tienes todas las prendas del sitio');return;}
+  abrirModal(
+    '<div class="modal-hd">Escoge qué agregar<button class="modal-x" onclick="cerrarModal()">×</button></div>'+
+    '<p style="font-size:.78rem;color:var(--sub);margin-bottom:12px">Estas prendas están en la tienda y no en tu Inventario. Marca solo las que tengas.</p>'+
+    '<div class="f"><input type="text" id="impBusca" placeholder="🔍 Buscar por nombre..." oninput="impBusca=this.value;impPintar()" autocomplete="off"/></div>'+
+    '<div id="impLista" style="max-height:48vh;overflow-y:auto;margin-bottom:12px"></div>'+
+    '<button class="btn btn-p" id="impBtn" onclick="agregarEscogidas()"></button>'
+  );
+  impPintar();
+}
+function impPintar() {
+  var q=sinTildes(impBusca||'').trim();
+  var l=impFaltantes(db()).filter(function(f){return !q||f.n.indexOf(q)>=0;});
+  document.getElementById('impLista').innerHTML=l.length?l.map(function(f){
+    var p=f.p,img=imgFor(p.nombre);
+    return '<label class="inv-row" style="cursor:pointer">'+
+      '<input type="checkbox"'+(impSel[f.i]?' checked':'')+' onchange="impMarcar('+f.i+',this.checked)" style="width:22px;height:22px;flex:none;margin:0"/>'+
+      (img?'<img class="inv-thumb" src="'+img+'" loading="lazy" alt=""/>':'<div class="inv-thumb-ph">👗</div>')+
+      '<div style="flex:1;min-width:0"><div style="font-size:.85rem;font-weight:700">'+p.nombre+'</div>'+
+      '<div style="font-size:.75rem;color:var(--sub)">Talla: '+p.talla+' · $'+Number(p.precio).toLocaleString('es-CO')+'</div>'+
+      (f.otras?'<div style="font-size:.72rem;color:var(--oro)">⚠️ Ya la tienes en talla '+f.otras.join(', ')+'</div>':'')+
+      '</div></label>';
+  }).join(''):'<p style="color:var(--sub);font-size:.82rem;padding:14px 0">No hay prendas con ese nombre por agregar.</p>';
+  impBoton();
+}
+function impMarcar(i,on){if(on)impSel[i]=1;else delete impSel[i];impBoton();}
+function impBoton(){
+  var n=Object.keys(impSel).length,b=document.getElementById('impBtn');
+  b.textContent=n?'Agregar '+n+(n===1?' prenda':' prendas'):'Marca las prendas';b.disabled=!n;b.style.opacity=n?'1':'.5';
+}
+function agregarEscogidas() {
+  var d=db(),count=0;
+  impFaltantes(d).forEach(function(f){
+    if(!impSel[f.i])return;
+    d.inventario.push({id:uid('PRD'),nombre:f.p.nombre,categoria:f.p.categoria,
+      talla:f.p.talla,precio:f.p.precio,costo:0,stock:1,notas:'',fechaIngreso:hoy()});
+    count++;
+  });
+  if(!count)return;
+  guardar(d);impSel={};cerrarModal();
+  toast('✅ '+count+(count===1?' prenda agregada':' prendas agregadas')+' al inventario');
   ir('inventario');
 }
 
