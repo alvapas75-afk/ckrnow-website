@@ -58,21 +58,38 @@ window.addEventListener('scroll', () => {
   }
 });
 
-// ---- FADE-IN ANIMACIONES ----
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      entry.target.style.opacity = '1';
-      entry.target.style.transform = 'translateY(0)';
-    }
-  });
-}, { threshold: 0.1 });
+// Las fichas NO se esconden para animarlas: en celulares lentos o al bajar
+// rapido quedaban huecos en blanco (dic 2026).
 
-document.querySelectorAll('.product-card, .contact-card').forEach(el => {
-  el.style.opacity = '0';
-  el.style.transform = 'translateY(20px)';
-  el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
-  observer.observe(el);
+// ---- FOTOS: REINTENTAR SI FALLAN ----
+// Con mala señal una foto puede fallar una vez; el navegador no la vuelve a
+// pedir y queda en blanco. Se reintenta hasta 4 veces y al volver la conexion.
+const ESPERAS_FOTO = [1000, 3000, 8000, 20000];
+function reintentarFoto(img) {
+  const n = Number(img.dataset.intentos || 0);
+  if (n >= ESPERAS_FOTO.length || img.dataset.esperando) return;
+  img.dataset.intentos = n + 1;
+  img.dataset.esperando = '1';
+  setTimeout(() => {
+    delete img.dataset.esperando;
+    const url = new URL(img.src, location.href);
+    url.searchParams.set('r', n + 1);
+    img.loading = 'eager';
+    img.src = url.href;
+  }, ESPERAS_FOTO[n]);
+}
+const esFotoDeFicha = el => el.tagName === 'IMG' && !!el.closest('.product-card');
+document.addEventListener('error', e => {
+  if (esFotoDeFicha(e.target)) { e.target.dataset.fallo = '1'; reintentarFoto(e.target); }
+}, true);
+document.addEventListener('load', e => {
+  if (e.target.tagName === 'IMG') delete e.target.dataset.fallo;
+}, true);
+window.addEventListener('online', () => {
+  document.querySelectorAll('.product-card img[data-fallo]').forEach(img => {
+    img.dataset.intentos = 0;
+    reintentarFoto(img);
+  });
 });
 
 
