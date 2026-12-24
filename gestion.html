@@ -2300,13 +2300,14 @@ function tiendaConectar(id) {
   abrirModal(
     '<div class="modal-hd">Conectar la tienda<button class="modal-x" onclick="cerrarModal()">×</button></div>'+
     '<p style="font-size:.82rem;color:var(--sub);margin-bottom:12px">Solo se hace una vez en este dispositivo. Pega aquí la llave que creaste en GitHub. No la compartas con nadie.</p>'+
-    '<div class="f"><label>Llave de la tienda</label><input type="password" id="tiLlave" autocomplete="off" placeholder="github_pat_..."/></div>'+
+    '<div class="f"><label>Llave de la tienda</label><input type="text" id="tiLlave" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..."/></div>'+
     '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-bottom:10px"></div>'+
     '<button class="btn btn-p" onclick="tiendaGuardarLlave(\''+id+'\')">Conectar</button>');
 }
 async function tiendaGuardarLlave(id) {
-  var k=document.getElementById('tiLlave').value.trim();
-  if(!/^github_pat_\w{20,}$/.test(k)){tiendaEstado('⚠️ Esa no parece la llave. Empieza por github_pat_');return;}
+  var pegado=document.getElementById('tiLlave').value.replace(/\s+/g,''),k=(/github_pat_\w{20,}/.exec(pegado)||[''])[0];
+  if(!pegado){tiendaEstado('⚠️ La casilla está vacía. Copia la llave en GitHub y pégala aquí.');return;}
+  if(!k){tiendaEstado('⚠️ Lo que se pegó no es la llave. Borra la casilla, vuelve a GitHub, copia el texto largo que empieza por github_pat_ y pégalo aquí.');return;}
   tiendaEstado('⏳ Probando la llave...');
   try{await tiendaApi('/git/ref/heads/master',{llave:k});localStorage.setItem(TIENDA_LLAVE,k);toast('✅ Tienda conectada');modalProd(id);}
   catch(e){tiendaEstado('⚠️ '+(e instanceof TypeError?'No hay conexión. Intenta otra vez.':e.message));}
