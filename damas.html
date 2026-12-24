@@ -107,7 +107,8 @@ function rango(z){
 const pos=t=>t===SIN?999:ORDEN.includes(t)?ORDEN.indexOf(t):(/^\d+$/.test(t)?100+parseInt(t):500);
 const titulo=t=>t===PLUS?'Tallas Plus':t===SIN?'Pregunta tu talla':t==='Única'?'Talla única':/^\d+$/.test(t)?'Talla '+t+' (jeans, shorts y pantalones)':'Talla '+t;
 // Tallas Plus = todo lo que venga en XL o más, y todo lo de la sección Tallas Plus de la tienda (también talla única y jeans 14)
-const tiene=(p,t)=>t===PLUS?p.plus:p.tallas.includes(t);
+// En XL sale también todo lo de Tallas Plus (2XL, talla única plus, jeans 14); cada tarjeta sigue diciendo su talla real
+const tiene=(p,t)=>t===PLUS?p.plus:p.tallas.includes(t)||(t==='XL'&&p.plus);
 const nombreTalla=t=>t===PLUS?'Tallas Plus':t==='Única'?'Talla única':'Talla '+t;
 const q=new URLSearchParams(location.search);
 let prendas=[], talla=normal(q.get('talla')||''), tipo=q.get('tipo')||'';
@@ -133,6 +134,7 @@ function leer(html,agotados){
   return out.sort((a,b)=>TIPOS.indexOf(a.tipo)-TIPOS.indexOf(b.tipo));
 }
 function tarjeta(p,t){
+  if(t==='XL'&&!p.tallas.includes(t))t=p.tallas[0];
   const tx=t===SIN||t==='Única'?'':t===PLUS?' en talla plus':' en talla '+t;
   const img=el('img',{src:/^https?:/.test(p.img)?p.img:'/'+p.img.replace(/^\//,''),alt:p.nombre,loading:'lazy'});
   return el('article',{className:'card'},img,el('p',{className:'marca'+(p.sale?' oferta':''),textContent:p.sale?'SALE · 50% OFF':p.marca}),el('h3',{textContent:p.nombre}),
