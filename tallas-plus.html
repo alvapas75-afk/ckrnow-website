@@ -119,7 +119,7 @@ function render(f){
   document.getElementById('hero-badge').textContent=n+' Prendas Disponibles';
   document.getElementById('grid').innerHTML=list.map(x=>`
     <div class="card">
-      <img class="card-img" src="https://lh3.googleusercontent.com/d/${x.i}" alt="${x.n}" loading="lazy">
+      <img class="card-img" src="${x.i.startsWith('inv-')?'/images/productos/'+x.i+'.jpg':'https://lh3.googleusercontent.com/d/'+x.i}" alt="${x.n}" loading="lazy">
       <div class="card-body">
         <p class="card-name">${x.n}</p>
         <div class="card-meta">

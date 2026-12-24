@@ -812,7 +812,7 @@ function modalProd(id) {
       '<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para que cambie también en la página, Facebook y WhatsApp:</p>'+
       '<button class="btn btn-p" onclick="tiendaHacer(\''+id+'\',false)">🌐 Guardar aquí y en la tienda</button>'+
       '<button class="btn btn-d btn-sm" style="margin-top:10px" onclick="tiendaHacer(\''+id+'\',true)">🌐 Eliminar aquí y de la tienda</button>'+
-      '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-top:10px"></div></div>':'')
+      '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-top:10px"></div></div>':tiendaBloqueNuevo())
   );
 }
 function editProd(id){modalProd(id);}
@@ -2268,24 +2268,14 @@ async function tiendaHacer(id,borrar) {
   var op={nombre:p.nombre,talla:p.talla,borrar:!!borrar,precio:!borrar&&(dP||!dT)?f.precio:null,nuevaTalla:!borrar&&dT?f.talla:null};
   tiendaOcupada=true;tiendaEstado('⏳ Revisando la tienda...');
   try{
-    var ref=await tiendaApi('/git/ref/heads/master'),base=ref.object.sha;
-    var arbol=(await tiendaApi('/git/commits/'+base)).tree.sha;
-    var lista=(await tiendaApi('/git/trees/'+arbol)).tree,F={};
-    await Promise.all(TIENDA_ARCH.map(function(a){
-      var e=lista.find(function(x){return x.path===a;});
-      if(!e){if(a==='catalogo_ckr.csv'||a==='tallas-plus.html')return;throw new Error('Falta un archivo de la tienda. Avísale a Clau.');}
-      return tiendaApi('/git/blobs/'+e.sha,{crudo:true}).then(function(t){F[a]=t;});
-    }));
-    var r=tiendaCalcular(F,op);
+    var b=await tiendaLeer(),r=tiendaCalcular(b.F,op);
     if(r){
       var q=r.fuera?'¿Eliminar "'+p.nombre+'" de tu Inventario, la página, Facebook y WhatsApp?':
         borrar?'¿Quitar la talla '+p.talla+' de "'+p.nombre+'"? En la página queda: '+r.tNuevas.join(', '):
         '¿Cambiar "'+p.nombre+'" en la tienda?'+(r.precio!==r.antes?'\n\nPrecio: '+mon(r.antes)+' → '+mon(r.precio):'')+(r.cambiaT?'\n\nTalla: '+r.tAntes.join(', ')+' → '+r.tNuevas.join(', '):'');
       if(!confirm(q)){tiendaEstado('');return;}
       tiendaEstado('⏳ Guardando en la tienda...');
-      var t=await tiendaApi('/git/trees',{metodo:'POST',datos:{base_tree:arbol,tree:Object.keys(r.archivos).map(function(a){return {path:a,mode:'100644',type:'blob',content:r.archivos[a]};})}});
-      var c=await tiendaApi('/git/commits',{metodo:'POST',datos:{message:'Inventario: '+(r.fuera?'eliminar ':'cambiar ')+p.nombre,tree:t.sha,parents:[base]}});
-      await tiendaApi('/git/refs/heads/master',{metodo:'PATCH',datos:{sha:c.sha,force:false}});
+      await tiendaSubir(b,r.archivos,'Inventario: '+(r.fuera?'eliminar ':'cambiar ')+p.nombre);
       tiendaRefrescarCatalogo(p.nombre,r.gestion);
     } else if(borrar||dT){tiendaEstado('');}
     var d=db(),n=tiNorm(p.nombre);
@@ -2320,6 +2310,157 @@ async function tiendaGuardarLlave(id) {
   tiendaEstado('⏳ Probando la llave...');
   try{await tiendaApi('/git/ref/heads/master',{llave:k});localStorage.setItem(TIENDA_LLAVE,k);toast('✅ Tienda conectada');modalProd(id);}
   catch(e){tiendaEstado('⚠️ '+(e instanceof TypeError?'No hay conexión. Intenta otra vez.':e.message));}
+}
+
+// ---- PUBLICAR UNA PRENDA NUEVA DESDE EL INVENTARIO (2026-12-23) ----
+// id de la seccion en index.html: [grupo, nombre visible, categoria en Gestion, categoria de Facebook]
+var TI_ROPA='Apparel & Accessories > Clothing > ',TI_ACC='Apparel & Accessories > ';
+var TIENDA_SECCIONES={
+  'vestidos':['Mujer','Vestidos','Vestidos',TI_ROPA+'Dresses'],'conjuntos':['Mujer','Sets y conjuntos','Sets',TI_ROPA+'Outfits'],
+  'blusas':['Mujer','Blusas','Blusas',TI_ROPA+'Tops'],'faldas':['Mujer','Faldas','Faldas',TI_ROPA+'Skirts'],
+  'pantalones':['Mujer','Pantalones','Pantalones',TI_ROPA+'Pants'],'jeans':['Mujer','Jeans','Jeans',TI_ROPA+'Pants'],
+  'shorts':['Mujer','Shorts','Shorts',TI_ROPA+'Shorts'],'jumpers':['Mujer','Jumpers y enterizos','Jumpers',TI_ROPA+'Jumpsuits & Rompers'],
+  'playa':['Mujer','Playa','Playa',TI_ROPA+'Swimwear'],
+  'plus-vestidos':['Tallas Plus (XL en adelante)','Vestidos Plus','Vestidos',TI_ROPA+'Dresses'],'plus-sets':['Tallas Plus (XL en adelante)','Sets Plus','Sets',TI_ROPA+'Outfits'],
+  'plus-blusas':['Tallas Plus (XL en adelante)','Blusas Plus','Blusas',TI_ROPA+'Tops'],'plus-blusones':['Tallas Plus (XL en adelante)','Blusones Plus','Blusas',TI_ROPA+'Tops'],
+  'plus-faldas':['Tallas Plus (XL en adelante)','Faldas Plus','Faldas',TI_ROPA+'Skirts'],'plus-pantalones':['Tallas Plus (XL en adelante)','Pantalones Plus','Pantalones',TI_ROPA+'Pants'],
+  'plus-enterizos':['Tallas Plus (XL en adelante)','Enterizos Plus','Jumpers',TI_ROPA+'Jumpsuits & Rompers'],
+  'hom-camisueter':['Hombre','Camisuéteres','Hombres',TI_ROPA+'Tops'],'hom-camisas':['Hombre','Camisas','Hombres',TI_ROPA+'Tops'],
+  'hom-sueteres':['Hombre','Suéteres','Hombres',TI_ROPA+'Sweaters'],'hom-jeans':['Hombre','Jeans y pantalones','Hombres',TI_ROPA+'Pants'],
+  'hom-interiores':['Hombre','Interiores','Hombres',TI_ROPA+'Underwear & Socks'],'hom-trajes':['Hombre','Trajes','Hombres',TI_ROPA+'Suits'],
+  'acc-bolsos':['Accesorios','Bolsos y billeteras','Accesorios',TI_ACC+'Handbags'],'acc-zapatos':['Accesorios','Zapatos','Accesorios',TI_ACC+'Shoes'],
+  'acc-gafas':['Accesorios','Gafas','Accesorios',TI_ACC+'Clothing Accessories > Sunglasses'],'acc-relojes':['Accesorios','Relojes','Accesorios',TI_ACC+'Jewelry > Watches'],
+  'acc-gorras':['Accesorios','Gorras','Accesorios',TI_ACC+'Clothing Accessories > Hats'],'acc-interiores':['Accesorios','Interiores','Accesorios',TI_ROPA+'Underwear & Socks'],
+  'acc-fragancias':['Accesorios','Fragancias','Accesorios','Health & Beauty > Personal Care > Cosmetics > Perfume & Cologne']
+};
+var tiFoto=null;
+function tiNombreBonito(s) {
+  s=String(s||'').trim().replace(/\s+/g,' ').replace(/[’`´]/g,"'");
+  if(s!==s.toUpperCase())return s;
+  var chicas=['de','del','en','con','y','la','el','los','las','a','sin','para'];
+  return s.toLowerCase().split(' ').map(function(w,i){return i&&chicas.indexOf(w)>=0?w:w.charAt(0).toUpperCase()+w.slice(1);}).join(' ');
+}
+// F: textos; n: {nombre,seccion,precio,tallas:[...],foto:id de la imagen}
+function tiendaCalcularNuevo(F,n) {
+  var sec=TIENDA_SECCIONES[n.seccion],k=tiNorm(n.nombre),html=F['index.html'];
+  if(!sec)throw new Error('Escoge la sección de la tienda.');
+  if(!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9 .'\/%-]{4,90}$/.test(n.nombre))throw new Error('El nombre solo puede llevar letras, números, guiones y puntos (sin comas).');
+  if(!(Number.isInteger(n.precio)&&n.precio>=1000&&n.precio<=20000000))throw new Error('Escribe el precio completo y sin puntos. Ejemplo: 320000.');
+  var acc=n.seccion.indexOf('acc-')===0,plus=n.seccion.indexOf('plus-')===0;
+  if(!n.tallas.length&&!acc)throw new Error('Escribe la talla.');
+  if(n.tallas.some(function(t){return !/^[A-Za-zÁÉÍÓÚáéíóú0-9 .-]{1,12}$/.test(t);}))throw new Error('Revisa la talla. Si son varias, sepáralas con comas.');
+  if((html.match(/<h3>[^<]*<\/h3>/g)||[]).some(function(h){return tiNorm(h.slice(4,-5))===k;}))throw new Error('Ya hay una prenda con ese nombre en la página. Ponle otro nombre o cambia la que ya está.');
+  var slug=k.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  if(html.indexOf('id="prod-'+slug+'"')>=0)throw new Error('Ya hay una prenda con un nombre casi igual. Cámbiale algo al nombre.');
+  var js=n.nombre.replace(/'/g,"\\'"),pp=tiPuntos(n.precio),t=n.tallas,multi=t.length>1,img='images/productos/'+n.foto+'.jpg';
+  var marca=plus?'Plus':'Nuevo';
+  if(!plus)(html.match(/product-badge luxury">[^<]+/g)||[]).forEach(function(b){b=b.split('>')[1];if((' '+k+' ').indexOf(' '+tiNorm(b)+' ')>=0&&(marca==='Nuevo'||b.length>marca.length))marca=b;});
+  var art=/^(camisa|camiseta|falda|blusa|cartera|billetera|gorra|bermuda|chaqueta)\b/.test(k)?'la':/^(sandalias|gafas)\b/.test(k)?'las':/^(jeans|shorts|zapatos|tenis)\b/.test(k)?'los':'el';
+  var wa=encodeURIComponent('Hola, quiero '+art+' '+n.nombre+' $'+pp+(t.length===1?' Talla '+t[0]:'')).replace(/'/g,'%27');
+  var on=multi?"showSizeSelector('"+js+"', "+n.precio+')':"addToCart('"+js+"', "+n.precio+", '"+(t[0]||'Unica')+"'); openCart();";
+  var card='        <div class="product-card" id="prod-'+slug+'">\n          <div class="product-img-wrap">\n'+
+    '            <img src="'+img+'" alt="'+n.nombre+'" loading="lazy" onclick="openLightbox(this.src, this.alt)"/>\n'+
+    '            <div class="product-badge'+(marca==='Nuevo'||marca==='Plus'?'':' luxury')+'">'+marca+'</div>\n          </div>\n          <div class="product-info">\n'+
+    '            <h3>'+n.nombre+'</h3>\n            <p class="product-price">$'+pp+' COP</p>\n'+
+    (t.length?'            <p class="product-sizes">'+(multi?'Tallas: ':'Talla: ')+t.join(', ')+'</p>\n':'')+
+    '            <button class="btn-agregar" onclick="'+on+'">&#x1F6CD;&#xFE0F; Agregar al Carrito</button>\n'+
+    '            <a href="https://wa.me/573017604292?text='+wa+'" target="_blank" class="btn-whatsapp">o comprar por WhatsApp</a>\n          </div>\n        </div>\n\n';
+  var out={},clau=' Avísale a Clau.';
+  var a=html.indexOf(' id="'+n.seccion+'"'),g='<div class="products-grid">\n',b=a<0?-1:html.indexOf(g,a);
+  if(b<0||b>html.indexOf('</section>',a))throw new Error('No encontré esa sección en la página.'+clau);
+  b+=g.length;var hueco=/^[ \t]*\n/.exec(html.slice(b,b+80));if(hueco)b+=hueco[0].length;
+  out['index.html']=html.slice(0,b)+card+html.slice(b);
+  var ge=F['gestion.html'],c1='var CATALOGO = [\n',c2='var IMG_MAP = {\n';
+  if(ge.split(c1).length!==2||ge.split(c2).length!==2)throw new Error('No encontré la lista de Gestión.'+clau);
+  var filas=(t.length?t:['N/A']).map(function(x){return {nombre:n.nombre,categoria:sec[2],talla:x,precio:n.precio};});
+  out['gestion.html']=ge.replace(c1,function(){return c1+filas.map(function(f){return "  {nombre:'"+js+"',categoria:'"+f.categoria+"',talla:'"+f.talla+"',precio:"+f.precio+'},\n';}).join('');})
+    .replace(c2,function(){return c2+'  "'+sinTildes(n.nombre)+"\":'"+img+"',\n";});
+  var csv=F['meta_catalog_ckr.csv'],num=(csv.match(/^CKR\d+(?=,)/gm)||[]).reduce(function(m,x){return Math.max(m,Number(x.slice(3)));},626)+1;
+  out['meta_catalog_ckr.csv']=csv.replace(/\n*$/,'\n')+'CKR'+num+','+n.nombre+','+n.nombre+(acc?'. Accesorio importado. ':n.seccion.indexOf('hom-')===0?'. Ropa de hombre importada. ':'. Moda femenina importada CKR Boutique. ')+
+    'Envios a todo Colombia.,in stock,new,'+n.precio+' COP,https://ckrnow.com,https://ckrnow.com/'+img+',CKR Boutique,'+sec[3]+'\n';
+  if(plus){
+    var tp=F['tallas-plus.html'],c3='const P=[\n';
+    if(!tp||tp.split(c3).length!==2)throw new Error('No encontré la página de Tallas Plus.'+clau);
+    var np=(tp.match(/CKR-PLS-\d+/g)||[]).reduce(function(m,x){return Math.max(m,Number(x.slice(8)));},0)+1;
+    out['tallas-plus.html']=tp.replace(c3,function(){return c3+'  {id:"CKR-PLS-'+String(np).padStart(3,'0')+'",n:"'+n.nombre+'",p:'+n.precio+',s:"'+t.join(', ')+'",i:"'+n.foto+'",w:"'+encodeURIComponent(n.nombre+' $'+pp).replace(/'/g,'%27')+'"},\n';});
+  }
+  return {archivos:out,filas:filas,slug:slug,img:img,marca:marca};
+}
+
+async function tiPrepararFoto(file) {
+  var url=URL.createObjectURL(file);
+  try{
+    var im=await new Promise(function(ok,mal){var i=new Image();i.onload=function(){ok(i);};i.onerror=function(){mal(new Error('No pude abrir esa foto. Prueba con otra en JPG o PNG.'));};i.src=url;});
+    var e=Math.min(1,1000/im.naturalWidth,1800/im.naturalHeight),c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*e);c.height=Math.round(im.naturalHeight*e);
+    if(c.width<200||c.height<200)throw new Error('Esa foto es muy pequeña. Escoge una más grande.');
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);
+    var d=c.toDataURL('image/jpeg',.87);if(d.indexOf('data:image/jpeg;base64,')!==0)throw new Error('No pude preparar la foto.');
+    return d;
+  }finally{URL.revokeObjectURL(url);}
+}
+async function tiElegirFoto(inp) {
+  var f=inp.files&&inp.files[0],v=document.getElementById('tnVista');if(!f)return;
+  tiFoto=null;v.innerHTML='';
+  try{var d=await tiPrepararFoto(f);tiFoto=d;v.innerHTML='<img src="'+d+'" alt="Foto de la prenda" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin-bottom:12px"/>';tiendaEstado('');}
+  catch(e){inp.value='';tiendaEstado('⚠️ '+e.message);}
+}
+function tiendaBloqueNuevo() {
+  tiFoto=null;
+  var h='<div style="border-top:1px solid rgba(255,255,255,.12);margin-top:16px;padding-top:14px">';
+  if(!localStorage.getItem(TIENDA_LLAVE))return h+'<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para publicar también en la página, Facebook y WhatsApp:</p><button class="btn btn-s" onclick="tiendaConectar(\'\')">🔑 Conectar la tienda primero</button></div>';
+  var g='',s='<option value="">Escoge la sección</option>';
+  Object.keys(TIENDA_SECCIONES).forEach(function(k){var x=TIENDA_SECCIONES[k];if(x[0]!==g){s+=(g?'</optgroup>':'')+'<optgroup label="'+x[0]+'">';g=x[0];}s+='<option value="'+k+'">'+x[1]+'</option>';});
+  return h+'<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para publicarla también en la página, Facebook y WhatsApp, llena lo de arriba y agrega la foto y la sección. Si son varias tallas, sepáralas con comas; las unidades son por cada talla.</p>'+
+    '<div class="f"><label>Foto</label><input type="file" id="tnFoto" accept="image/jpeg,image/png,image/webp" onchange="tiElegirFoto(this)"/></div><div id="tnVista"></div>'+
+    '<div class="f"><label>Sección de la tienda</label><select id="tnSec">'+s+'</optgroup></select></div>'+
+    '<button class="btn btn-p" onclick="tiendaPublicarNuevo()">🌐 Agregar aquí y publicar en la tienda</button>'+
+    '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-top:10px"></div></div>';
+}
+async function tiendaPublicarNuevo() {
+  if(tiendaOcupada)return;
+  var val=function(k){return (document.getElementById(k).value||'').trim();};
+  var foto=tiFoto,costo=parseFloat(val('pCos'))||0,stock=parseInt(val('pStk'));if(!(stock>=0))stock=1;var notas=val('pNot');
+  var vistas={},n={nombre:tiNombreBonito(val('pNom')),seccion:val('tnSec'),precio:Number(val('pPre')),
+    tallas:tiTallas(val('pTal')).map(function(t){return /^unica$/i.test(sinTildes(t))?'Única':t.toUpperCase();}).filter(function(t){var k=impTalla(t);if(k==='na'||vistas[k])return false;vistas[k]=1;return true;})};
+  if(!foto){tiendaEstado('⚠️ Agrega la foto de la prenda.');return;}
+  tiendaOcupada=true;tiendaEstado('⏳ Revisando la tienda...');
+  try{
+    n.foto='inv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
+    var b=await tiendaLeer(),r=tiendaCalcularNuevo(b.F,n);
+    if(!confirm('¿Publicar esta prenda en la página, Facebook y WhatsApp?\n\n'+n.nombre+'\n'+mon(n.precio)+(n.tallas.length?'\nTalla: '+n.tallas.join(', '):'')+'\nSección: '+TIENDA_SECCIONES[n.seccion][0]+' - '+TIENDA_SECCIONES[n.seccion][1])){tiendaEstado('');return;}
+    tiendaEstado('⏳ Subiendo la foto y publicando...');
+    var f=await tiendaApi('/git/blobs',{metodo:'POST',datos:{content:foto.split(',')[1],encoding:'base64'}});
+    await tiendaSubir(b,r.archivos,'Inventario: agregar '+n.nombre,[{path:r.img,mode:'100644',type:'blob',sha:f.sha}]);
+    tiendaRefrescarCatalogo(n.nombre,r.archivos['gestion.html']);
+    IMG_MAP[sinTildes(n.nombre)]=foto;_imgIdx=null;
+    var d=db();r.filas.forEach(function(x){d.inventario.push({id:uid('PRD'),nombre:x.nombre,categoria:x.categoria,talla:x.talla,precio:x.precio,costo:costo,stock:stock,notas:notas,fechaIngreso:hoy()});});
+    guardar(d);tiFoto=null;ir('inventario');
+    var link='https://ckrnow.com/#prod-'+r.slug;
+    abrirModal('<div class="modal-hd">✅ Prenda publicada<button class="modal-x" onclick="cerrarModal()">×</button></div>'+
+      '<p style="font-size:.85rem;margin-bottom:12px"><strong>'+n.nombre+'</strong> sale en la página en 1 o 2 minutos. En Facebook y WhatsApp puede tardar hasta una hora.</p>'+
+      '<div class="f"><label>Enlace para compartir</label><input id="tnLink" readonly value="'+link+'" onclick="this.select()"/></div>'+
+      '<button class="btn btn-p" onclick="tiCopiarLink()">Copiar enlace</button>');
+  }catch(e){tiendaEstado('⚠️ '+(e instanceof TypeError?'No hay conexión con la tienda. Intenta otra vez.':e.message)+' No se publicó nada.');}
+  finally{tiendaOcupada=false;}
+}
+function tiCopiarLink(){var i=document.getElementById('tnLink');i.select();if(navigator.clipboard)navigator.clipboard.writeText(i.value).then(function(){toast('✅ Enlace copiado');},function(){toast('Mantén presionado el enlace para copiarlo',true);});else{document.execCommand('copy');toast('✅ Enlace copiado');}}
+
+async function tiendaLeer() {
+  var base=(await tiendaApi('/git/ref/heads/master')).object.sha;
+  var arbol=(await tiendaApi('/git/commits/'+base)).tree.sha;
+  var lista=(await tiendaApi('/git/trees/'+arbol)).tree,F={};
+  await Promise.all(TIENDA_ARCH.map(function(a){
+    var e=lista.find(function(x){return x.path===a;});
+    if(!e){if(a==='catalogo_ckr.csv'||a==='tallas-plus.html')return;throw new Error('Falta un archivo de la tienda. Avísale a Clau.');}
+    return tiendaApi('/git/blobs/'+e.sha,{crudo:true}).then(function(t){F[a]=t;});
+  }));
+  return {base:base,arbol:arbol,F:F};
+}
+async function tiendaSubir(b,archivos,mensaje,extra) {
+  var t=await tiendaApi('/git/trees',{metodo:'POST',datos:{base_tree:b.arbol,tree:Object.keys(archivos).map(function(a){return {path:a,mode:'100644',type:'blob',content:archivos[a]};}).concat(extra||[])}});
+  var c=await tiendaApi('/git/commits',{metodo:'POST',datos:{message:mensaje,tree:t.sha,parents:[b.base]}});
+  await tiendaApi('/git/refs/heads/master',{metodo:'PATCH',datos:{sha:c.sha,force:false}});
 }
 
 // ============================================================
