@@ -718,6 +718,7 @@ function pageInventario() {
       '<button class="btn btn-p btn-sm" onclick="modalProd()">+ Nuevo Producto</button>'+
       '<button class="btn btn-s btn-sm" onclick="imprimirTodas()">🏷 Todas las etiquetas</button>'+
       '<button class="btn btn-s btn-sm" onclick="escogerDelSitio()">⬇ Importar del sitio</button>'+
+      '<button class="btn btn-s btn-sm" onclick="actualizarPrecios()">💲 Actualizar precios del sitio</button>'+
     '</div>'+
     '<div id="etqBar" style="display:flex;gap:8px;margin-bottom:13px;flex-wrap:wrap;align-items:center">'+etqBarHTML()+'</div>'+
     '<div class="f"><input type="text" id="buscaInv" placeholder="🔍 Buscar producto por nombre..." oninput="filtrarInv(this.value)" autocomplete="off"/></div>'+
@@ -2055,6 +2056,75 @@ function agregarEscogidas() {
   if(!count)return;
   guardar(d);impSel={};cerrarModal();
   toast('✅ '+count+(count===1?' prenda agregada':' prendas agregadas')+' al inventario');
+  ir('inventario');
+}
+
+// Actualizar precios del sitio (2026-12-23). Solo cambia el precio de venta de
+// las prendas marcadas: no toca talla, unidades, costo, notas ni ventas.
+// Si el sitio tiene el mismo nombre con precios distintos y ninguna talla
+// coincide, la prenda no se muestra (no se adivina).
+var preSel={}, preBusca='';
+function preDiferencias(d) {
+  var exacto={},porNombre={},tallas={};
+  function anotar(m,k,v){if(!(k in m))m[k]=v;else if(m[k]!==v)m[k]=null;}
+  CATALOGO.forEach(function(p){
+    var n=sinTildes(p.nombre).trim(),v=Number(p.precio);
+    anotar(exacto,n+'|'+impTalla(p.talla),v);anotar(porNombre,n,v);
+    (tallas[n]=tallas[n]||[]).push(p.talla);
+  });
+  var r=[];
+  d.inventario.forEach(function(x){
+    var n=sinTildes(x.nombre||'').trim(),k=n+'|'+impTalla(x.talla),igual=k in exacto;
+    var v=igual?exacto[k]:porNombre[n];
+    if(!v||v===Number(x.precio))return;
+    r.push({id:x.id,x:x,n:n,nuevo:v,sitio:igual?'':tallas[n].join(', ')});
+  });
+  return r;
+}
+function actualizarPrecios() {
+  preSel={};preBusca='';
+  if(!preDiferencias(db()).length){toast('Tus precios ya están iguales a los del sitio');return;}
+  abrirModal(
+    '<div class="modal-hd">Precios distintos al sitio<button class="modal-x" onclick="cerrarModal()">×</button></div>'+
+    '<p style="font-size:.78rem;color:var(--sub);margin-bottom:12px">Marca las que quieras poner al precio de la página. Solo cambia el precio de venta.</p>'+
+    '<div class="f"><input type="text" id="preBusca" placeholder="🔍 Buscar por nombre..." oninput="preBusca=this.value;prePintar()" autocomplete="off"/></div>'+
+    '<button class="btn btn-s btn-sm" style="margin-bottom:10px" onclick="preMarcarLista()">☑ Marcar los de la lista</button>'+
+    '<div id="preLista" style="max-height:44vh;overflow-y:auto;margin-bottom:12px"></div>'+
+    '<button class="btn btn-p" id="preBtn" onclick="aplicarPrecios()"></button>'
+  );
+  prePintar();
+}
+function preVisibles() {
+  var q=sinTildes(preBusca||'').trim();
+  return preDiferencias(db()).filter(function(f){return !q||f.n.indexOf(q)>=0;});
+}
+function prePintar() {
+  var l=preVisibles();
+  document.getElementById('preLista').innerHTML=l.length?l.map(function(f){
+    var x=f.x,img=imgFor(x.nombre);
+    return '<label class="inv-row" style="cursor:pointer">'+
+      '<input type="checkbox"'+(preSel[f.id]?' checked':'')+' onchange="preMarcar(\''+f.id+'\',this.checked)" style="width:22px;height:22px;flex:none;margin:0"/>'+
+      (img?'<img class="inv-thumb" src="'+img+'" loading="lazy" alt=""/>':'<div class="inv-thumb-ph">👗</div>')+
+      '<div style="flex:1;min-width:0"><div style="font-size:.85rem;font-weight:700">'+x.nombre+'</div>'+
+      '<div style="font-size:.75rem;color:var(--sub)">Talla: '+(x.talla||'sin talla')+(x.stock>0?'':' · Agotado')+'</div>'+
+      '<div style="font-size:.8rem"><s style="color:var(--sub)">'+mon(x.precio)+'</s> → <strong>'+mon(f.nuevo)+'</strong></div>'+
+      (f.sitio?'<div style="font-size:.72rem;color:var(--oro)">⚠️ En la página está en talla '+f.sitio+'</div>':'')+
+      '</div></label>';
+  }).join(''):'<p style="color:var(--sub);font-size:.82rem;padding:14px 0">No hay prendas con ese nombre por actualizar.</p>';
+  preBoton();
+}
+function preMarcar(id,on){if(on)preSel[id]=1;else delete preSel[id];preBoton();}
+function preMarcarLista(){preVisibles().forEach(function(f){preSel[f.id]=1;});prePintar();}
+function preBoton(){
+  var n=Object.keys(preSel).length,b=document.getElementById('preBtn');
+  b.textContent=n?'Actualizar '+n+(n===1?' precio':' precios'):'Marca las prendas';b.disabled=!n;b.style.opacity=n?'1':'.5';
+}
+function aplicarPrecios() {
+  var d=db(),count=0;
+  preDiferencias(d).forEach(function(f){if(preSel[f.id]){f.x.precio=f.nuevo;count++;}});
+  if(!count)return;
+  guardar(d);preSel={};cerrarModal();
+  toast('✅ '+count+(count===1?' precio actualizado':' precios actualizados'));
   ir('inventario');
 }
 
