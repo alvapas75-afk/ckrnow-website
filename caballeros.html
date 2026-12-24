@@ -48,7 +48,11 @@ main{padding-block:8px 56px;min-height:50vh}
 .sec{padding-top:34px}
 .sec>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:14px;border-bottom:1px solid var(--black);padding-bottom:8px;margin-bottom:18px;flex-wrap:wrap}
 h2{font:600 34px/1.1 var(--serif)}
+.acc{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
+.copiar{background:#fff;border:1px solid var(--black);padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
+.copiar.ok{background:var(--black);color:#fff}
 .share{background:none;border:0;text-decoration:underline;text-underline-offset:4px;font-size:14px;color:var(--gold-ink);cursor:pointer;min-height:44px}
+.url{flex-basis:100%;font:inherit;font-size:14px;padding:10px;border:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 18px}
 .card{display:flex;flex-direction:column}
 .card img{width:100%;aspect-ratio:3/4;object-fit:cover;object-position:top;background:var(--cream)}
@@ -110,11 +114,15 @@ function tarjeta(p,t){
     el('a',{className:'web',href:'/#'+p.id,textContent:'Comprar en la página'}));
 }
 function boton(txt,n,activo,fn){const b=el('button',{type:'button',onclick:fn},txt);if(n!=null)b.append(el('small',{textContent:n}));b.setAttribute('aria-pressed',activo);return b}
-function enlace(t){return 'https://ckrnow.com/caballeros?talla='+encodeURIComponent(t)}
-async function compartir(t,b){
-  const url=enlace(t);
-  if(navigator.share){try{await navigator.share({title:'CKR Boutique, talla '+t,url})}catch(e){}return}
-  try{await navigator.clipboard.writeText(url);b.textContent='Enlace copiado'}catch(e){b.textContent=url}
+function enlace(t,k){return 'https://ckrnow.com/caballeros?talla='+encodeURIComponent(t)+(k?'&tipo='+encodeURIComponent(k):'')}
+async function compartir(t){
+  const url=enlace(t,tipo);
+  try{await navigator.share({title:'CKR Boutique',url})}catch(e){}
+}
+// Copia el enlace de la talla; si el navegador no deja, lo muestra seleccionado para copiarlo a mano
+async function copiar(url,b){
+  try{await navigator.clipboard.writeText(url);b.textContent='✓ Enlace copiado';b.classList.add('ok');setTimeout(()=>{b.textContent='Copiar enlace';b.classList.remove('ok')},2500)}
+  catch(e){const c=b.parentNode;if(!c.querySelector('.url'))c.append(el('input',{className:'url',readOnly:true,value:url,ariaLabel:'Enlace de esta talla'}));c.querySelector('.url').select()}
 }
 function pintar(){
   const tipos=[...new Set(prendas.map(p=>p.tipo))], todas=[...new Set(prendas.flatMap(p=>p.tallas))].sort((a,b)=>pos(a)-pos(b));
@@ -125,7 +133,9 @@ function pintar(){
   $('tipos').replaceChildren(boton('Todo',null,!tipo,()=>ir(talla,'')),...tipos.map(t=>boton(t,null,tipo===t,()=>ir(talla,t))));
   const secs=(talla?[talla]:todas).map(t=>[t,deTipo.filter(p=>p.tallas.includes(t))]).filter(([,l])=>l.length);
   $('lista').replaceChildren(...secs.map(([t,l])=>{
-    const s=el('button',{type:'button',className:'share',textContent:'Compartir esta talla'});s.onclick=()=>compartir(t,s);
+    const c=el('button',{type:'button',className:'copiar',textContent:'Copiar enlace'});c.onclick=()=>copiar(enlace(t,tipo),c);
+    const s=el('div',{className:'acc'},c);
+    if(navigator.share)s.append(el('button',{type:'button',className:'share',textContent:'Compartir',onclick:()=>compartir(t)}));
     return el('section',{className:'sec'},el('div',{},el('h2',{textContent:titulo(t)}),t===SIN?'':s),el('div',{className:'grid'},...l.map(p=>tarjeta(p,t))));
   }));
   if(!secs.length)$('lista').append(el('p',{className:'msg'},'Por ahora no tenemos prendas así'+(talla?' en talla '+talla:'')+'. ',el('a',{href:WA+encodeURIComponent('Hola, busco ropa de hombre'+(talla?' talla '+talla:'')),textContent:'Escríbenos y te avisamos'})));
