@@ -51,6 +51,8 @@ h2{font:600 34px/1.1 var(--serif)}
 .acc{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
 .copiar{background:#fff;border:1px solid var(--black);padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;min-height:44px}
 .copiar.ok{background:var(--black);color:#fff}
+h2 small{display:block;font:400 14px var(--sans);color:var(--gray);margin-top:4px}
+.todo{display:flex;justify-content:space-between;align-items:center;gap:10px 20px;flex-wrap:wrap;padding-top:24px;color:var(--gray);font-size:14px}
 .share{background:none;border:0;text-decoration:underline;text-underline-offset:4px;font-size:14px;color:var(--gold-ink);cursor:pointer;min-height:44px}
 .url{flex-basis:100%;font:inherit;font-size:14px;padding:10px;border:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 18px}
@@ -138,13 +140,14 @@ function tarjeta(p,t){
 }
 function boton(txt,n,activo,fn){const b=el('button',{type:'button',onclick:fn},txt);if(n!=null)b.append(el('small',{textContent:n}));b.setAttribute('aria-pressed',activo);return b}
 function enlace(t,k){const u=new URLSearchParams();if(t)u.set('talla',t);if(k)u.set('tipo',k);return 'https://ckrnow.com/damas'+(u+''?'?'+u:'')}
-async function compartir(t){
-  const url=enlace(t,tipo);
+async function compartir(t,k){
+  const url=enlace(t,k);
   try{await navigator.share({title:'CKR Boutique',url})}catch(e){}
 }
 // Copia el enlace de la talla; si el navegador no deja, lo muestra seleccionado para copiarlo a mano
 async function copiar(url,b){
-  try{await navigator.clipboard.writeText(url);b.textContent='✓ Enlace copiado';b.classList.add('ok');setTimeout(()=>{b.textContent='Copiar enlace';b.classList.remove('ok')},2500)}
+  const antes=b.dataset.txt||(b.dataset.txt=b.textContent);
+  try{await navigator.clipboard.writeText(url);b.textContent='✓ Enlace copiado';b.classList.add('ok');setTimeout(()=>{b.textContent=antes;b.classList.remove('ok')},2500)}
   catch(e){const c=b.parentNode;if(!c.querySelector('.url'))c.append(el('input',{className:'url',readOnly:true,value:url,ariaLabel:'Enlace de esta talla'}));c.querySelector('.url').select()}
 }
 function pintar(){
@@ -154,13 +157,18 @@ function pintar(){
   const deTipo=prendas.filter(p=>!tipo||p.tipo===tipo), visibles=todas.filter(t=>deTipo.some(p=>p.tallas.includes(t))||t===talla);
   $('tallas').replaceChildren(boton('Todas',null,!talla,()=>ir('',tipo)),...visibles.map(t=>boton(t,deTipo.filter(p=>p.tallas.includes(t)).length,talla===t,()=>ir(t,tipo))));
   $('tipos').replaceChildren(boton('Todo',null,!tipo,()=>ir(talla,'')),...tipos.map(t=>boton(t,null,tipo===t,()=>ir(talla,t))));
-  const secs=(talla?[talla]:todas).map(t=>[t,deTipo.filter(p=>p.tallas.includes(t))]).filter(([,l])=>l.length);
-  $('lista').replaceChildren(...secs.map(([t,l])=>{
-    const c=el('button',{type:'button',className:'copiar',textContent:'Copiar enlace'});c.onclick=()=>copiar(enlace(t,tipo),c);
+  // Con una talla escogida y sin tipo, se separa por categoría para poder mandar solo los vestidos, solo las blusas, etc.
+  const porTipo=talla&&!tipo;
+  const secs=(porTipo?tipos.map(k=>[talla,k]):(talla?[talla]:todas).map(t=>[t,tipo])).map(([t,k])=>[t,k,prendas.filter(p=>p.tallas.includes(t)&&(!k||p.tipo===k))]).filter(([,,l])=>l.length);
+  const botones=(t,k)=>{
+    const c=el('button',{type:'button',className:'copiar',textContent:k?'Copiar '+k.toLowerCase():'Copiar todo'});c.onclick=()=>copiar(enlace(t,k),c);
     const s=el('div',{className:'acc'},c);
-    if(navigator.share)s.append(el('button',{type:'button',className:'share',textContent:'Compartir',onclick:()=>compartir(t)}));
-    return el('section',{className:'sec'},el('div',{},el('h2',{textContent:(tipo?tipo+' · ':'')+titulo(t)}),t===SIN?'':s),el('div',{className:'grid'},...l.map(p=>tarjeta(p,t))));
-  }));
+    if(navigator.share)s.append(el('button',{type:'button',className:'share',textContent:'Compartir',onclick:()=>compartir(t,k)}));
+    return s;
+  };
+  $('lista').replaceChildren(...secs.map(([t,k,l])=>
+    el('section',{className:'sec'},el('div',{},el('h2',{},k?k+' · '+(t==='Única'?'Talla única':'Talla '+t):titulo(t),el('small',{textContent:l.length+(l.length===1?' prenda':' prendas')})),t===SIN?'':botones(t,k)),el('div',{className:'grid'},...l.map(p=>tarjeta(p,t))))));
+  if(porTipo&&secs.length>1&&talla!==SIN)$('lista').prepend(el('div',{className:'todo'},el('p',{textContent:'Todo lo disponible en '+(talla==='Única'?'talla única':'talla '+talla)}),botones(talla,'')));
   if(!secs.length)$('lista').append(el('p',{className:'msg'},'Por ahora no tenemos '+(tipo?tipo.toLowerCase():'prendas')+(talla?' en talla '+talla:'')+'. ',el('a',{href:WA+encodeURIComponent('Hola, busco '+(tipo?tipo.toLowerCase():'ropa de mujer')+(talla?' talla '+talla:'')),textContent:'Escríbenos y te avisamos'})));
 }
 function ir(t,k){talla=t;tipo=k;const u=new URLSearchParams();if(t)u.set('talla',t);if(k)u.set('tipo',k);history.replaceState(null,'',location.pathname+(u+''?'?'+u:''));pintar();const y=document.querySelector('.hero').offsetHeight+document.querySelector('header').offsetHeight;if(scrollY>y)scrollTo(0,y)}
