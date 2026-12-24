@@ -88,7 +88,7 @@ footer a{color:#fff}
 // Se alimenta sola de las secciones de mujer de la tienda (index.html) y de stock.json.
 // Para agregar o quitar prendas NO se toca este archivo: se cambia index.html.
 const $=id=>document.getElementById(id), WA='https://wa.me/573017604292?text=';
-const ORDEN=['XS','S','M','L','XL','2XL','3XL','4XL','Única'], SIN='Otras';
+const ORDEN=['XS','S','M','L','XL','2XL','3XL','4XL','Única'], SIN='Otras', PLUS='PLUS', GRANDES=['XL','2XL','3XL','4XL'];
 const TIPOS=['Vestidos','Blusas','Pantalones','Jeans','Shorts','Faldas','Jumpers','Sets','Playa'];
 // sección o subsección de la tienda -> tipo de prenda
 const MAPA={vestidos:'Vestidos',jumpers:'Jumpers',blusas:'Blusas',jeans:'Jeans',shorts:'Shorts',pantalones:'Pantalones',faldas:'Faldas',conjuntos:'Sets',playa:'Playa',
@@ -105,7 +105,10 @@ function rango(z){
   return [normal(z)];
 }
 const pos=t=>t===SIN?999:ORDEN.includes(t)?ORDEN.indexOf(t):(/^\d+$/.test(t)?100+parseInt(t):500);
-const titulo=t=>t===SIN?'Pregunta tu talla':t==='Única'?'Talla única':/^\d+$/.test(t)?'Talla '+t+' (jeans, shorts y pantalones)':'Talla '+t;
+const titulo=t=>t===PLUS?'Tallas Plus':t===SIN?'Pregunta tu talla':t==='Única'?'Talla única':/^\d+$/.test(t)?'Talla '+t+' (jeans, shorts y pantalones)':'Talla '+t;
+// Tallas Plus = todo lo que venga en XL o más, y todo lo de la sección Tallas Plus de la tienda (también talla única y jeans 14)
+const tiene=(p,t)=>t===PLUS?p.plus:p.tallas.includes(t);
+const nombreTalla=t=>t===PLUS?'Tallas Plus':t==='Única'?'Talla única':'Talla '+t;
 const q=new URLSearchParams(location.search);
 let prendas=[], talla=normal(q.get('talla')||''), tipo=q.get('tipo')||'';
 
@@ -118,18 +121,19 @@ function leer(html,agotados){
   doc.querySelectorAll('#tallas-plus .acc-subsection').forEach(s=>{if(MAPA[s.id])grupos.push([s,MAPA[s.id],false])});
   grupos.forEach(([s,t,sale])=>s.querySelectorAll('.product-card').forEach(c=>{
     const nombre=c.querySelector('h3')?.textContent.trim(), img=c.querySelector('img')?.getAttribute('src')||'';
+    const deplus=!!c.closest('#tallas-plus'), ya=deplus&&out.find(p=>p.nombre===nombre&&(p.img===img||p.sale));if(ya)ya.plus=true;
     if(!nombre||agotados.includes(nombre)||c.classList.contains('agotado')||vistos.has(nombre+'|'+img)||(!sale&&enSale.has(nombre)))return;
     vistos.add(nombre+'|'+img);if(sale)enSale.add(nombre);
     const ts=[...new Set((c.querySelector('.product-sizes')?.textContent||'').replace(/^\s*Tallas?:/i,'').split(/[,\/]|\s+y\s+/).filter(x=>x.trim()).flatMap(rango))].sort((a,b)=>pos(a)-pos(b));
     const marca=c.querySelector('.product-badge')?.textContent.trim()||'';
     const precio=t=>(c.querySelector(t)?.textContent||'').replace(/COP|Hoy:|Antes:/g,'').trim();
-    out.push({id:c.id,nombre,tipo:t,sale,tallas:ts.length?ts:[SIN],marca:/^(nuevo|navidad|50% off)$/i.test(marca)?'':marca,
+    out.push({id:c.id,nombre,tipo:t,sale,plus:deplus||ts.some(x=>GRANDES.includes(x)),tallas:ts.length?ts:[SIN],marca:/^(nuevo|navidad|50% off)$/i.test(marca)?'':marca,
       precio:precio('.product-price'),antes:sale?precio('.product-price-original'):'',img});
   }));
   return out.sort((a,b)=>TIPOS.indexOf(a.tipo)-TIPOS.indexOf(b.tipo));
 }
 function tarjeta(p,t){
-  const tx=t===SIN||t==='Única'?'':' en talla '+t;
+  const tx=t===SIN||t==='Única'?'':t===PLUS?' en talla plus':' en talla '+t;
   const img=el('img',{src:/^https?:/.test(p.img)?p.img:'/'+p.img.replace(/^\//,''),alt:p.nombre,loading:'lazy'});
   return el('article',{className:'card'},img,el('p',{className:'marca'+(p.sale?' oferta':''),textContent:p.sale?'SALE · 50% OFF':p.marca}),el('h3',{textContent:p.nombre}),
     p.antes?el('p',{className:'antes',textContent:'Antes '+p.antes}):'',
@@ -154,12 +158,13 @@ function pintar(){
   const tipos=TIPOS.filter(t=>prendas.some(p=>p.tipo===t)), todas=[...new Set(prendas.flatMap(p=>p.tallas))].sort((a,b)=>pos(a)-pos(b));
   if(tipo&&!tipos.includes(tipo))tipo='';
   if(talla===normal(SIN))talla=SIN;
-  const deTipo=prendas.filter(p=>!tipo||p.tipo===tipo), visibles=todas.filter(t=>deTipo.some(p=>p.tallas.includes(t))||t===talla);
-  $('tallas').replaceChildren(boton('Todas',null,!talla,()=>ir('',tipo)),...visibles.map(t=>boton(t,deTipo.filter(p=>p.tallas.includes(t)).length,talla===t,()=>ir(t,tipo))));
+  const deTipo=prendas.filter(p=>!tipo||p.tipo===tipo), visibles=todas.filter(t=>deTipo.some(p=>tiene(p,t))||t===talla);
+  if(talla===PLUS||deTipo.some(p=>p.plus))visibles.unshift(PLUS);
+  $('tallas').replaceChildren(boton('Todas',null,!talla,()=>ir('',tipo)),...visibles.map(t=>boton(t===PLUS?'Tallas Plus':t,deTipo.filter(p=>tiene(p,t)).length,talla===t,()=>ir(t,tipo))));
   $('tipos').replaceChildren(boton('Todo',null,!tipo,()=>ir(talla,'')),...tipos.map(t=>boton(t,null,tipo===t,()=>ir(talla,t))));
   // Con una talla escogida y sin tipo, se separa por categoría para poder mandar solo los vestidos, solo las blusas, etc.
   const porTipo=talla&&!tipo;
-  const secs=(porTipo?tipos.map(k=>[talla,k]):(talla?[talla]:todas).map(t=>[t,tipo])).map(([t,k])=>[t,k,prendas.filter(p=>p.tallas.includes(t)&&(!k||p.tipo===k))]).filter(([,,l])=>l.length);
+  const secs=(porTipo?tipos.map(k=>[talla,k]):(talla?[talla]:todas).map(t=>[t,tipo])).map(([t,k])=>[t,k,prendas.filter(p=>tiene(p,t)&&(!k||p.tipo===k))]).filter(([,,l])=>l.length);
   const botones=(t,k)=>{
     const c=el('button',{type:'button',className:'copiar',textContent:k?'Copiar '+k.toLowerCase():'Copiar todo'});c.onclick=()=>copiar(enlace(t,k),c);
     const s=el('div',{className:'acc'},c);
@@ -167,9 +172,9 @@ function pintar(){
     return s;
   };
   $('lista').replaceChildren(...secs.map(([t,k,l])=>
-    el('section',{className:'sec'},el('div',{},el('h2',{},k?k+' · '+(t==='Única'?'Talla única':'Talla '+t):titulo(t),el('small',{textContent:l.length+(l.length===1?' prenda':' prendas')})),t===SIN?'':botones(t,k)),el('div',{className:'grid'},...l.map(p=>tarjeta(p,t))))));
-  if(porTipo&&secs.length>1&&talla!==SIN)$('lista').prepend(el('div',{className:'todo'},el('p',{textContent:'Todo lo disponible en '+(talla==='Única'?'talla única':'talla '+talla)}),botones(talla,'')));
-  if(!secs.length)$('lista').append(el('p',{className:'msg'},'Por ahora no tenemos '+(tipo?tipo.toLowerCase():'prendas')+(talla?' en talla '+talla:'')+'. ',el('a',{href:WA+encodeURIComponent('Hola, busco '+(tipo?tipo.toLowerCase():'ropa de mujer')+(talla?' talla '+talla:'')),textContent:'Escríbenos y te avisamos'})));
+    el('section',{className:'sec'},el('div',{},el('h2',{},k?k+' · '+nombreTalla(t):titulo(t),el('small',{textContent:l.length+(l.length===1?' prenda':' prendas')})),t===SIN?'':botones(t,k)),el('div',{className:'grid'},...l.map(p=>tarjeta(p,t))))));
+  if(porTipo&&secs.length>1&&talla!==SIN)$('lista').prepend(el('div',{className:'todo'},el('p',{textContent:'Todo lo disponible en '+(talla===PLUS?'Tallas Plus':nombreTalla(talla).replace('T','t'))}),botones(talla,'')));
+  if(!secs.length)$('lista').append(el('p',{className:'msg'},'Por ahora no tenemos '+(tipo?tipo.toLowerCase():'prendas')+(talla?' en '+(talla===PLUS?'tallas plus':'talla '+talla):'')+'. ',el('a',{href:WA+encodeURIComponent('Hola, busco '+(tipo?tipo.toLowerCase():'ropa de mujer')+(talla?' talla '+talla:'')),textContent:'Escríbenos y te avisamos'})));
 }
 function ir(t,k){talla=t;tipo=k;const u=new URLSearchParams();if(t)u.set('talla',t);if(k)u.set('tipo',k);history.replaceState(null,'',location.pathname+(u+''?'?'+u:''));pintar();const y=document.querySelector('.hero').offsetHeight+document.querySelector('header').offsetHeight;if(scrollY>y)scrollTo(0,y)}
 (async()=>{
