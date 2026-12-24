@@ -807,7 +807,12 @@ function modalProd(id) {
     '<div class="btn-row">'+
       (p?'<button class="btn btn-d btn-sm" onclick="eliminarProd(\''+id+'\')">Eliminar</button>':'')+
       '<button class="btn btn-p" onclick="guardarProd(\''+(id||'')+'\')">'+(p?'Guardar':'Agregar')+'</button>'+
-    '</div>'
+    '</div>'+
+    (p?'<div style="border-top:1px solid rgba(255,255,255,.12);margin-top:16px;padding-top:14px">'+
+      '<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para que cambie también en la página, Facebook y WhatsApp:</p>'+
+      '<button class="btn btn-p" onclick="tiendaHacer(\''+id+'\',false)">🌐 Guardar aquí y en la tienda</button>'+
+      '<button class="btn btn-d btn-sm" style="margin-top:10px" onclick="tiendaHacer(\''+id+'\',true)">🌐 Eliminar aquí y de la tienda</button>'+
+      '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-top:10px"></div></div>':'')
   );
 }
 function editProd(id){modalProd(id);}
@@ -2124,6 +2129,197 @@ function aplicarPrecios() {
   guardar(d);preSel={};cerrarModal();
   toast('✅ '+count+(count===1?' precio actualizado':' precios actualizados'));
   ir('inventario');
+}
+
+// ============================================================
+// CAMBIAR LA TIENDA DESDE EL INVENTARIO (2026-12-23)
+// Cambia precio, talla o elimina una prenda en index.html, gestion.html,
+// meta_catalog_ckr.csv (Facebook/WhatsApp) y tallas-plus.html en un solo
+// guardado de GitHub. La llave la crea la propietaria y vive solo en su
+// navegador (nunca en este archivo ni en el respaldo de Drive).
+// Ante cualquier duda (SALE, nombre repetido, algo que no cuadra) no toca nada.
+// ============================================================
+var TIENDA_API='https://api.github.com/repos/alvapas75-afk/ckrnow-website';
+var TIENDA_LLAVE='ckr_tienda_llave';
+var TIENDA_ARCH=['index.html','gestion.html','meta_catalog_ckr.csv','catalogo_ckr.csv','tallas-plus.html'];
+var tiendaOcupada=false;
+
+function tiNorm(s){return sinTildes(String(s||'').replace(/&Uacute;/g,'Ú')).trim().replace(/\s+/g,' ');}
+function tiPuntos(n){return String(n).replace(/\B(?=(\d{3})+$)/g,'.');}
+function tiTallas(s){return String(s||'').replace(/&Uacute;/g,'Ú').split(/[,\/]/).map(function(t){return t.trim();}).filter(Boolean);}
+function tiCsvNombre(l){var m=/^[^,]*,("(?:[^"]|"")*"|[^,]*),/.exec(l);return m?tiNorm(m[1].replace(/^"|"$/g,'').replace(/""/g,'"')):'';}
+
+// F: textos de los archivos. op: {nombre,talla,precio,nuevaTalla,borrar}
+function tiendaCalcular(F,op) {
+  var n=tiNorm(op.nombre),clau=' Pídele este cambio a Clau.';
+  if(op.precio!=null&&!(Number.isInteger(op.precio)&&op.precio>=1000&&op.precio<=20000000))throw new Error('El precio no es válido.');
+  if(op.nuevaTalla!=null&&!/^[A-Za-zÁÉÍÓÚáéíóú0-9 .,\/-]{1,30}$/.test(op.nuevaTalla))throw new Error('La talla no es válida.');
+  var out={},html=F['index.html'];
+  var iguales=(html.match(/<h3>[^<]*<\/h3>/g)||[]).filter(function(h){return tiNorm(h.slice(4,-5))===n;}).length;
+  if(!iguales)throw new Error('Esta prenda no está en la página con ese mismo nombre.'+clau);
+  if(iguales>1)throw new Error('Esta prenda aparece más de una vez en la página.'+clau);
+  var re=/[ \t]*<div class="product-card"[^>]*>(?:(?!<div class="product-card)[\s\S])*?<h3>([^<]*)<\/h3>(?:(?!<div class="product-card)[\s\S])*?<\/a>\s*<\/div>\s*<\/div>\n(?:[ \t]*\n)?/g,m,card=null;
+  while((m=re.exec(html))){if(tiNorm(m[1])===n){card=m[0];break;}}
+  if(!card||/sale-price|product-price-original/.test(card))throw new Error('Esta prenda está en SALE o tiene una ficha especial.'+clau);
+  var ini=m.index;
+  var bot=/onclick="(addToCart|showSizeSelector)\(('(?:\\'|[^'])*'), (\d+)(?:, '[^']*')?\)(?:; openCart\(\);)?"/.exec(card);
+  var tal=/<p class="product-sizes">\s*Tallas?:\s*([^<]*)<\/p>/.exec(card);
+  if(!bot||!/<p class="product-price">[^<]*<\/p>/.test(card))throw new Error('La ficha de esta prenda es distinta a las demás.'+clau);
+  var antes=Number(bot[3]),precio=op.precio!=null?op.precio:antes;
+  var ts=tal?tiTallas(tal[1]):[],nuevas=ts.slice(),todo=ts.length<2,idx=0;
+  if(!todo){
+    var pide=tiTallas(op.talla).map(impTalla);
+    if(pide.length===ts.length&&ts.every(function(t){return pide.indexOf(impTalla(t))>=0;}))todo=true;
+    else{
+      idx=pide.length===1?ts.map(impTalla).indexOf(pide[0]):-1;
+      if(idx<0)throw new Error('En la página está en tallas '+ts.join(', ')+' y en tu Inventario en '+(op.talla||'sin talla')+'.'+clau);
+    }
+  }
+  if(op.nuevaTalla!=null){
+    if(!tal)throw new Error('Esta prenda no lleva talla en la página.'+clau);
+    var nt=tiTallas(op.nuevaTalla);
+    if(!nt.length)throw new Error('Escribe la talla.');
+    if(todo)nuevas=nt;else Array.prototype.splice.apply(nuevas,[idx,1].concat(nt));
+    var vistas={};nuevas=nuevas.filter(function(t){var k=impTalla(t);if(vistas[k])return false;vistas[k]=1;return true;});
+  }
+  var fuera=false;
+  if(op.borrar){if(todo)fuera=true;else nuevas.splice(idx,1);}
+  var cambiaT=nuevas.map(impTalla).join()!==ts.map(impTalla).join();
+  if(!fuera&&!cambiaT&&precio===antes)return null;
+
+  // --- index.html ---
+  var c='';
+  if(!fuera){
+    c=card.replace(/(<p class="product-price">)[^<]*(<\/p>)/,function(_,a,b){return a+'$'+tiPuntos(precio)+' COP'+b;});
+    c=c.replace(/%24[\d.]+/g,'%24'+tiPuntos(precio));
+    var nb=bot[0].replace(bot[2]+', '+bot[3],function(){return bot[2]+', '+precio;});
+    if(cambiaT){
+      nb=nuevas.length>1?'onclick="showSizeSelector('+bot[2]+', '+precio+')"':'onclick="addToCart('+bot[2]+', '+precio+", '"+nuevas[0]+"'); openCart();\"";
+      c=c.replace(/<p class="product-sizes">[^<]*<\/p>/,'<p class="product-sizes">'+(nuevas.length>1?'Tallas: ':'Talla: ')+nuevas.join(', ')+'</p>');
+      c=c.replace(/(href="https:\/\/wa\.me\/[^"]*?)(?:%20Tallas?%20[^"]*)?"/,function(_,a){return a+(nuevas.length===1?'%20Talla%20'+encodeURIComponent(nuevas[0]):'')+'"';});
+    }
+    c=c.replace(bot[0],function(){return nb;});
+  }
+  out['index.html']=html.slice(0,ini)+c+html.slice(ini+card.length);
+
+  // --- gestion.html (CATALOGO) ---
+  var filas=[],reG=/^  \{nombre:'((?:\\'|[^'\n])*)',categoria:'([^'\n]*)',talla:'([^'\n]*)',precio:(\d+)\},?\n/gm,g=F['gestion.html'];
+  while((m=reG.exec(g))){if(tiNorm(m[1].replace(/\\'/g,"'"))===n)filas.push({i:m.index,t:m[0],talla:m[3]});}
+  if(!filas.length)throw new Error('No encontré esta prenda en la lista de Gestión.'+clau);
+  var toca=-1;
+  if(filas.length>1&&!todo){toca=filas.map(function(f){return impTalla(f.talla);}).indexOf(impTalla(ts[idx]));}
+  if(filas.length>1&&(todo&&cambiaT||!todo&&toca<0))throw new Error('Las tallas de esta prenda no coinciden en la lista de Gestión.'+clau);
+  filas.slice().reverse().forEach(function(f,r){
+    var k=filas.length-1-r,t=f.t.replace(/precio:\d+/,'precio:'+precio);
+    if(fuera||(op.borrar&&k===toca))t='';
+    else if(cambiaT&&filas.length===1)t=t.replace(/talla:'[^']*'/,"talla:'"+nuevas.join(', ')+"'");
+    else if(cambiaT&&k===toca)t=t.replace(/talla:'[^']*'/,"talla:'"+tiTallas(op.nuevaTalla).join(', ')+"'");
+    g=g.slice(0,f.i)+t+g.slice(f.i+f.t.length);
+  });
+  out['gestion.html']=g;
+
+  // --- catálogo de Facebook y WhatsApp ---
+  var ls=F['meta_catalog_ckr.csv'].split('\n'),q=ls.filter(function(l){return tiCsvNombre(l)===n;});
+  if(q.length!==1||!/,\d+ COP,/.test(q[0]))throw new Error('No encontré esta prenda en el catálogo de Facebook y WhatsApp.'+clau);
+  out['meta_catalog_ckr.csv']=ls.filter(function(l){return !(fuera&&l===q[0]);}).map(function(l){return l===q[0]?l.replace(/,\d+ COP,/,','+precio+' COP,'):l;}).join('\n');
+  if(F['catalogo_ckr.csv'])out['catalogo_ckr.csv']=F['catalogo_ckr.csv'].split('\n').filter(function(l){return !(fuera&&tiCsvNombre(l)===n);}).map(function(l){
+    return tiCsvNombre(l)===n?l.replace(/,\d+ COP,/,','+precio+' COP,').replace(/%24[\d.]+/,'%24'+tiPuntos(precio)):l;}).join('\n');
+
+  // --- tallas-plus.html ---
+  if(F['tallas-plus.html']){
+    var lp=F['tallas-plus.html'].split('\n'),es=function(l){var x=/^\s*\{id:"[^"]*",n:"([^"]*)",/.exec(l);return !!x&&tiNorm(x[1])===n;};
+    if(lp.filter(es).length>1)throw new Error('Esta prenda aparece más de una vez en Tallas Plus.'+clau);
+    out['tallas-plus.html']=lp.filter(function(l){return !(fuera&&es(l));}).map(function(l){
+      if(!es(l))return l;
+      l=l.replace(/,p:\d+/,',p:'+precio).replace(/%24[\d.]+/,'%24'+tiPuntos(precio));
+      return cambiaT?l.replace(/,s:"[^"]*"/,',s:"'+nuevas.join(', ')+'"'):l;}).join('\n');
+  }
+  // --- seguro: el cambio tiene que ser pequeño ---
+  var cuenta=function(s){return (s.match(/<div class="product-card"/g)||[]).length;};
+  if(cuenta(out['index.html'])!==cuenta(html)-(fuera?1:0))throw new Error('Algo no cuadró y no cambié nada.'+clau);
+  Object.keys(out).forEach(function(a){
+    if(Math.abs(out[a].length-F[a].length)>2500)throw new Error('Algo no cuadró y no cambié nada.'+clau);
+    if(out[a]===F[a])delete out[a];
+  });
+  return {archivos:out,fuera:fuera,antes:antes,precio:precio,tAntes:ts,tNuevas:nuevas,cambiaT:cambiaT,gestion:g};
+}
+
+function tiendaApi(ruta,op) {
+  op=op||{};
+  return fetch(TIENDA_API+ruta,{method:op.metodo||'GET',cache:'no-store',
+    headers:{Authorization:'Bearer '+(op.llave||localStorage.getItem(TIENDA_LLAVE)||''),Accept:op.crudo?'application/vnd.github.raw+json':'application/vnd.github+json'},
+    body:op.datos?JSON.stringify(op.datos):undefined}).then(function(r){
+      if(r.ok)return op.crudo?r.text():r.json();
+      if(r.status===401){localStorage.removeItem(TIENDA_LLAVE);throw new Error('La llave no sirve o se venció. Toca el botón otra vez para poner una nueva.');}
+      if(r.status===403||r.status===404)throw new Error('La llave no tiene permiso para cambiar la tienda.');
+      if(r.status===409||r.status===422)throw new Error('La tienda cambió en este momento. Intenta otra vez.');
+      throw new Error('La tienda no respondió ('+r.status+'). Intenta otra vez.');
+    });
+}
+
+async function tiendaHacer(id,borrar) {
+  if(tiendaOcupada)return;
+  var p=db().inventario.find(function(x){return x.id===id;});if(!p)return;
+  var val=function(k){return (document.getElementById(k).value||'').trim();};
+  var f={nombre:val('pNom'),categoria:val('pCat'),talla:val('pTal'),precio:Number(val('pPre')),costo:parseFloat(val('pCos'))||0,stock:parseInt(val('pStk'))||0,notas:val('pNot')};
+  if(!localStorage.getItem(TIENDA_LLAVE)){tiendaConectar(id);return;}
+  if(!borrar&&f.nombre!==p.nombre){toast('El nombre no se cambia desde aquí. Pídeselo a Clau',true);return;}
+  var dP=f.precio!==Number(p.precio),dT=impTalla(f.talla)!==impTalla(p.talla);
+  var op={nombre:p.nombre,talla:p.talla,borrar:!!borrar,precio:!borrar&&(dP||!dT)?f.precio:null,nuevaTalla:!borrar&&dT?f.talla:null};
+  tiendaOcupada=true;tiendaEstado('⏳ Revisando la tienda...');
+  try{
+    var ref=await tiendaApi('/git/ref/heads/master'),base=ref.object.sha;
+    var arbol=(await tiendaApi('/git/commits/'+base)).tree.sha;
+    var lista=(await tiendaApi('/git/trees/'+arbol)).tree,F={};
+    await Promise.all(TIENDA_ARCH.map(function(a){
+      var e=lista.find(function(x){return x.path===a;});
+      if(!e){if(a==='catalogo_ckr.csv'||a==='tallas-plus.html')return;throw new Error('Falta un archivo de la tienda. Avísale a Clau.');}
+      return tiendaApi('/git/blobs/'+e.sha,{crudo:true}).then(function(t){F[a]=t;});
+    }));
+    var r=tiendaCalcular(F,op);
+    if(r){
+      var q=r.fuera?'¿Eliminar "'+p.nombre+'" de tu Inventario, la página, Facebook y WhatsApp?':
+        borrar?'¿Quitar la talla '+p.talla+' de "'+p.nombre+'"? En la página queda: '+r.tNuevas.join(', '):
+        '¿Cambiar "'+p.nombre+'" en la tienda?'+(r.precio!==r.antes?'\n\nPrecio: '+mon(r.antes)+' → '+mon(r.precio):'')+(r.cambiaT?'\n\nTalla: '+r.tAntes.join(', ')+' → '+r.tNuevas.join(', '):'');
+      if(!confirm(q)){tiendaEstado('');return;}
+      tiendaEstado('⏳ Guardando en la tienda...');
+      var t=await tiendaApi('/git/trees',{metodo:'POST',datos:{base_tree:arbol,tree:Object.keys(r.archivos).map(function(a){return {path:a,mode:'100644',type:'blob',content:r.archivos[a]};})}});
+      var c=await tiendaApi('/git/commits',{metodo:'POST',datos:{message:'Inventario: '+(r.fuera?'eliminar ':'cambiar ')+p.nombre,tree:t.sha,parents:[base]}});
+      await tiendaApi('/git/refs/heads/master',{metodo:'PATCH',datos:{sha:c.sha,force:false}});
+      tiendaRefrescarCatalogo(p.nombre,r.gestion);
+    } else if(borrar||dT){tiendaEstado('');}
+    var d=db(),n=tiNorm(p.nombre);
+    if(borrar)d.inventario=d.inventario.filter(function(x){return x.id!==id;});
+    else d.inventario.forEach(function(x){
+      if(x.id===id){x.categoria=f.categoria;x.talla=f.talla;x.precio=f.precio;x.costo=f.costo;x.stock=f.stock;x.notas=f.notas;}
+      else if(r&&op.precio!=null&&tiNorm(x.nombre)===n)x.precio=f.precio;
+    });
+    guardar(d);cerrarModal();ir('inventario');
+    toast(r?'✅ Listo. La página cambia en 1 o 2 minutos':'✅ Guardado. La tienda ya estaba así');
+  }catch(e){
+    tiendaEstado('⚠️ '+(e instanceof TypeError?'No hay conexión con la tienda. Intenta otra vez.':e.message)+' No se cambió nada.');
+  }finally{tiendaOcupada=false;}
+}
+function tiendaEstado(t){var e=document.getElementById('tiEstado');if(e)e.textContent=t;}
+function tiendaRefrescarCatalogo(nombre,g) {
+  var n=tiNorm(nombre),re=/^  \{nombre:'((?:\\'|[^'\n])*)',categoria:'([^'\n]*)',talla:'([^'\n]*)',precio:(\d+)\},?$/gm,m;
+  CATALOGO=CATALOGO.filter(function(p){return tiNorm(p.nombre)!==n;});
+  while((m=re.exec(g))){var nm=m[1].replace(/\\'/g,"'");if(tiNorm(nm)===n)CATALOGO.push({nombre:nm,categoria:m[2],talla:m[3],precio:Number(m[4])});}
+}
+function tiendaConectar(id) {
+  abrirModal(
+    '<div class="modal-hd">Conectar la tienda<button class="modal-x" onclick="cerrarModal()">×</button></div>'+
+    '<p style="font-size:.82rem;color:var(--sub);margin-bottom:12px">Solo se hace una vez en este dispositivo. Pega aquí la llave que creaste en GitHub. No la compartas con nadie.</p>'+
+    '<div class="f"><label>Llave de la tienda</label><input type="password" id="tiLlave" autocomplete="off" placeholder="github_pat_..."/></div>'+
+    '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-bottom:10px"></div>'+
+    '<button class="btn btn-p" onclick="tiendaGuardarLlave(\''+id+'\')">Conectar</button>');
+}
+async function tiendaGuardarLlave(id) {
+  var k=document.getElementById('tiLlave').value.trim();
+  if(!/^github_pat_\w{20,}$/.test(k)){tiendaEstado('⚠️ Esa no parece la llave. Empieza por github_pat_');return;}
+  tiendaEstado('⏳ Probando la llave...');
+  try{await tiendaApi('/git/ref/heads/master',{llave:k});localStorage.setItem(TIENDA_LLAVE,k);toast('✅ Tienda conectada');modalProd(id);}
+  catch(e){tiendaEstado('⚠️ '+(e instanceof TypeError?'No hay conexión. Intenta otra vez.':e.message));}
 }
 
 // ============================================================
