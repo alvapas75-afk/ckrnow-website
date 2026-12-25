@@ -805,14 +805,15 @@ function modalProd(id) {
     '<div class="f"><label>Stock (unidades)</label><input id="pStk" type="number" value="'+(p?p.stock:'1')+'" min="0"/></div>'+
     '<div class="f"><label>Notas</label><textarea id="pNot" placeholder="Opcional">'+(p?p.notas||'':'')+'</textarea></div>'+
     '<div class="btn-row">'+
-      (p?'<button class="btn btn-d btn-sm" onclick="eliminarProd(\''+id+'\')">Eliminar</button>':'')+
-      '<button class="btn btn-p" onclick="guardarProd(\''+(id||'')+'\')">'+(p?'Guardar':'Agregar')+'</button>'+
+      (p?'<button class="btn btn-d btn-sm" onclick="eliminarProd(\''+id+'\')">Eliminar</button>'+
+      '<button class="btn btn-p" onclick="guardarProd(\''+id+'\')">Guardar</button>':'')+
     '</div>'+
-    (p?'<div style="border-top:1px solid rgba(255,255,255,.12);margin-top:16px;padding-top:14px">'+
+    (p&&tiEnTienda(p.nombre)?'<div style="border-top:1px solid rgba(255,255,255,.12);margin-top:16px;padding-top:14px">'+
       '<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para que cambie también en la página, Facebook y WhatsApp:</p>'+
       '<button class="btn btn-p" onclick="tiendaHacer(\''+id+'\',false)">🌐 Guardar aquí y en la tienda</button>'+
       '<button class="btn btn-d btn-sm" style="margin-top:10px" onclick="tiendaHacer(\''+id+'\',true)">🌐 Eliminar aquí y de la tienda</button>'+
-      '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-top:10px"></div></div>':tiendaBloqueNuevo())
+      '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-top:10px"></div></div>':tiendaBloqueNuevo(p?id:''))+
+    (p?'':'<button class="btn btn-s" style="margin-top:14px" onclick="guardarProd(\'\')">Guardar solo en el Inventario (sin publicar)</button>')
   );
 }
 function editProd(id){modalProd(id);}
@@ -821,6 +822,7 @@ function guardarProd(id) {
   var nom=(document.getElementById('pNom').value||'').trim();
   var pre=parseFloat(document.getElementById('pPre').value);
   if(!nom||!pre){toast('Nombre y precio son obligatorios',true);return;}
+  if(!id&&tiFoto&&!confirm('Esta prenda va a quedar solo en tu Inventario, sin foto y sin publicarse en la tienda. ¿Seguir así?'))return;
   var d=db();
   if(id){
     var p=d.inventario.find(function(x){return x.id===id;});
@@ -2405,19 +2407,21 @@ async function tiElegirFoto(inp) {
   try{var d=await tiPrepararFoto(f);tiFoto=d;v.innerHTML='<img src="'+d+'" alt="Foto de la prenda" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px;margin-bottom:12px"/>';tiendaEstado('');}
   catch(e){inp.value='';tiendaEstado('⚠️ '+e.message);}
 }
-function tiendaBloqueNuevo() {
-  tiFoto=null;
+function tiEnTienda(nombre){var n=tiNorm(nombre);return CATALOGO.some(function(c){return tiNorm(c.nombre)===n;});}
+// id: prenda que ya esta en el Inventario pero no en la tienda ('' = prenda nueva)
+function tiendaBloqueNuevo(id) {
+  id=id||'';tiFoto=null;
   var h='<div style="border-top:1px solid rgba(255,255,255,.12);margin-top:16px;padding-top:14px">';
-  if(!localStorage.getItem(TIENDA_LLAVE))return h+'<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para publicar también en la página, Facebook y WhatsApp:</p><button class="btn btn-s" onclick="tiendaConectar(\'\')">🔑 Conectar la tienda primero</button></div>';
+  if(!localStorage.getItem(TIENDA_LLAVE))return h+'<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para publicar también en la página, Facebook y WhatsApp:</p><button class="btn btn-s" onclick="tiendaConectar(\''+id+'\')">🔑 Conectar la tienda primero</button></div>';
   var g='',s='<option value="">Escoge la sección</option>';
   Object.keys(TIENDA_SECCIONES).forEach(function(k){var x=TIENDA_SECCIONES[k];if(x[0]!==g){s+=(g?'</optgroup>':'')+'<optgroup label="'+x[0]+'">';g=x[0];}s+='<option value="'+k+'">'+x[1]+'</option>';});
-  return h+'<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para publicarla también en la página, Facebook y WhatsApp, llena lo de arriba y agrega la foto y la sección. Si son varias tallas, sepáralas con comas; las unidades son por cada talla.</p>'+
+  return h+(id?'<p style="font-size:.85rem;color:var(--oro);margin-bottom:8px">Esta prenda está en tu Inventario, pero no en la tienda con este nombre.</p>':'')+'<p style="font-size:.76rem;color:var(--sub);margin-bottom:10px">Para publicarla también en la página, Facebook y WhatsApp, llena lo de arriba y agrega la foto y la sección. Si son varias tallas, sepáralas con comas; las unidades son por cada talla.</p>'+
     '<div class="f"><label>Foto</label><input type="file" id="tnFoto" accept="image/jpeg,image/png,image/webp" onchange="tiElegirFoto(this)"/></div><div id="tnVista"></div>'+
     '<div class="f"><label>Sección de la tienda</label><select id="tnSec">'+s+'</optgroup></select></div>'+
-    '<button class="btn btn-p" onclick="tiendaPublicarNuevo()">🌐 Agregar aquí y publicar en la tienda</button>'+
+    '<button class="btn btn-p" onclick="tiendaPublicarNuevo(\''+id+'\')">🌐 '+(id?'Publicar en la tienda':'Agregar aquí y publicar en la tienda')+'</button>'+
     '<div id="tiEstado" style="font-size:.8rem;color:var(--oro);margin-top:10px"></div></div>';
 }
-async function tiendaPublicarNuevo() {
+async function tiendaPublicarNuevo(id) {
   if(tiendaOcupada)return;
   var val=function(k){return (document.getElementById(k).value||'').trim();};
   var foto=tiFoto,costo=parseFloat(val('pCos'))||0,stock=parseInt(val('pStk'));if(!(stock>=0))stock=1;var notas=val('pNot');
@@ -2434,7 +2438,12 @@ async function tiendaPublicarNuevo() {
     await tiendaSubir(b,r.archivos,'Inventario: agregar '+n.nombre,[{path:r.img,mode:'100644',type:'blob',sha:f.sha}]);
     tiendaRefrescarCatalogo(n.nombre,r.archivos['gestion.html']);
     IMG_MAP[sinTildes(n.nombre)]=foto;_imgIdx=null;
-    var d=db();r.filas.forEach(function(x){d.inventario.push({id:uid('PRD'),nombre:x.nombre,categoria:x.categoria,talla:x.talla,precio:x.precio,costo:costo,stock:stock,notas:notas,fechaIngreso:hoy()});});
+    var d=db(),kn=tiNorm(n.nombre),propia=id&&d.inventario.find(function(x){return x.id===id;});
+    if(propia)d.inventario.forEach(function(x){if(x!==propia&&tiNorm(x.nombre)===kn)x.precio=n.precio;});
+    r.filas.forEach(function(x){
+      if(propia&&x===r.filas[0]){propia.nombre=x.nombre;propia.categoria=x.categoria;propia.talla=x.talla;propia.precio=x.precio;propia.costo=costo;propia.stock=stock;propia.notas=notas;return;}
+      if(propia&&d.inventario.some(function(y){return y!==propia&&tiNorm(y.nombre)===kn&&impTalla(y.talla)===impTalla(x.talla);}))return;
+      d.inventario.push({id:uid('PRD'),nombre:x.nombre,categoria:x.categoria,talla:x.talla,precio:x.precio,costo:costo,stock:stock,notas:notas,fechaIngreso:hoy()});});
     guardar(d);tiFoto=null;ir('inventario');
     var link='https://ckrnow.com/#prod-'+r.slug;
     abrirModal('<div class="modal-hd">✅ Prenda publicada<button class="modal-x" onclick="cerrarModal()">×</button></div>'+
