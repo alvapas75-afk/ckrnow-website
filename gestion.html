@@ -260,7 +260,9 @@ function db() {
   } catch(e){ return base(); }
 }
 function base() { return {clientes:[],inventario:[],ventas:[],gastos:[],otrosIngresos:[]}; }
-function guardar(d) { localStorage.setItem(DB, JSON.stringify(d)); sincronizarNube(d); }
+// _v = momento del ultimo cambio (2026-12-28). Sirve para saber cual copia es la
+// mas nueva: un aparato con datos viejos abiertos borraba lo agregado en otro.
+function guardar(d) { d._v=Date.now(); localStorage.setItem(DB, JSON.stringify(d)); sincronizarNube(d); }
 
 // ---- RESPALDO EN LA NUBE (Drive, via el mismo backend de Apps Script) ----
 // Bandera de seguridad (agregada 2026-07-20 tras perder clientes/ventas): si
@@ -314,7 +316,8 @@ function cargarBackupNube(onDone) {
     window[cbName] = function(resp) {
       var local = db();
       if (resp && resp.datos && (resp.datos.ventas||[]).length >= (local.ventas||[]).length) {
-        localStorage.setItem(DB, JSON.stringify(resp.datos));
+        if (localMasNuevo(resp.datos, local)) sincronizarNube(local); // la ultima subida no llego: se repite
+        else localStorage.setItem(DB, JSON.stringify(resp.datos));
         finalizar(true);
       } else {
         finalizar(false);
@@ -326,6 +329,35 @@ function cargarBackupNube(onDone) {
   }
   intentar();
 }
+// true si lo de este aparato es posterior a lo de la nube y no le faltan ventas.
+function localMasNuevo(nube, local) {
+  return localStorage.getItem('ckr_g2_sync_pausado')!=='1' && !!local._v && local._v>(nube._v||0) &&
+    (local.ventas||[]).length>=(nube.ventas||[]).length && (local.inventario||[]).length>0;
+}
+// Al volver a esta pantalla trae lo que se haya hecho en el otro aparato.
+var _refrescoT=0;
+function refrescarDesdeNube() {
+  if (!CKR_STOCK_WEBHOOK || document.hidden || Date.now()-_refrescoT<15000) return;
+  if (document.getElementById('appMain').style.display!=='flex' || localStorage.getItem('ckr_g2_sync_pausado')==='1') return;
+  if (!db()._v && !db().inventario.length) return;
+  _refrescoT=Date.now();
+  var cb='ckrRefresco'+_refrescoT, s=document.createElement('script');
+  var fin=function(){ window[cb]=function(){}; if(s.parentNode)s.parentNode.removeChild(s); };
+  window[cb]=function(resp){
+    fin();
+    var n=resp&&resp.datos, local=db();
+    if (!n || !n._v || !(n.inventario||[]).length || (n.ventas||[]).length<(local.ventas||[]).length) return;
+    if (localMasNuevo(n,local)) { sincronizarNube(local); return; }
+    if (n._v<=(local._v||0)) return;
+    localStorage.setItem(DB, JSON.stringify(n));
+    var a=document.activeElement, escribe=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.value;
+    if (!escribe && !ventaCarrito.length && !/\bopen\b/.test(document.getElementById('modalBg').className)) { ir(seccion); toast('☁️ Se trajo lo último que guardaste en el otro aparato'); }
+  };
+  s.onerror=fin; s.src=CKR_STOCK_WEBHOOK+'?accion=cargar_backup&callback='+cb;
+  document.body.appendChild(s);
+}
+document.addEventListener('visibilitychange',refrescarDesdeNube);
+window.addEventListener('focus',refrescarDesdeNube);
 var uidSeq=0;
 function uid(p) { uidSeq++; return p+Date.now().toString(36).toUpperCase()+'-'+uidSeq.toString(36)+Math.random().toString(36).slice(2,6).toUpperCase(); }
 
